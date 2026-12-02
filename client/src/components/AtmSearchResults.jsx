@@ -118,7 +118,6 @@ export default function AtmSearchResults({ records, onMarkCollected, collectingI
               <th className="p-3 border-b">Customer Name</th>
               <th className="p-3 border-b">Account Number</th>
               <th className="p-3 border-b">Last 4 Digits</th>
-              <th className="p-3 border-b">Product Code</th>
               <th className="p-3 border-b">Custody Status</th>
               <th className="p-3 border-b text-right">Action</th>
             </tr>
@@ -170,15 +169,6 @@ export default function AtmSearchResults({ records, onMarkCollected, collectingI
                   </td>
                   <td className="p-3 font-mono font-bold text-[var(--bob-orange)]">{item.accountLast4}</td>
                   <td className="p-3">
-                    {item.productCode ? (
-                      <span className="font-mono font-bold px-2.5 py-1 rounded-full text-xs bg-orange-100 text-[var(--bob-orange)]">
-                        {item.productCode}
-                      </span>
-                    ) : (
-                      <span className="text-gray-400 font-mono">-</span>
-                    )}
-                  </td>
-                  <td className="p-3">
                     {isCollected ? (
                       <div className="flex flex-col gap-0.5">
                         <span className="inline-flex items-center gap-1 font-semibold px-2.5 py-1 rounded-full text-xs bg-emerald-100 text-emerald-700 w-fit whitespace-nowrap">
@@ -224,7 +214,7 @@ export default function AtmSearchResults({ records, onMarkCollected, collectingI
             })}
             {sortedRecords.length === 0 && (
               <tr>
-                <td colSpan="8" className="p-4 text-center text-gray-500">
+                <td colSpan="7" className="p-4 text-center text-gray-500">
                   No matching ATM records found.
                 </td>
               </tr>

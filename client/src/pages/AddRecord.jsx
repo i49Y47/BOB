@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { Save, AlertCircle } from 'lucide-react';
 import AtmEntryFields from '../components/AtmEntryFields';
+import AtmDuplicateModal from '../components/AtmDuplicateModal';
 import { ATM_MODULE_TYPE, MODULE_OPTIONS } from '../constants/modules';
 
 const INITIAL_ATM_DATA = {
@@ -40,6 +41,11 @@ export default function AddRecord() {
   
   const [status, setStatus] = useState({ type: '', message: '' });
   const [duplicateModal, setDuplicateModal] = useState({ isOpen: false, payload: null });
+  const [atmDuplicateModal, setAtmDuplicateModal] = useState({
+    isOpen: false,
+    existingRecords: [],
+    newData: null
+  });
 
   const isAtmModule = formData.moduleType === ATM_MODULE_TYPE;
 
@@ -89,22 +95,59 @@ export default function AddRecord() {
       return;
     }
 
+    const payload = {
+      customerId,
+      customerName,
+      fullAccountNumber,
+      accountLast4: effectiveLast4,
+      trackingId
+    };
+
     try {
       const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5050';
-      await axios.post(`${API_URL}/api/atm`, {
-        customerId,
-        customerName,
-        fullAccountNumber,
-        accountLast4: effectiveLast4,
-        trackingId
-      });
+      await axios.post(`${API_URL}/api/atm`, payload);
 
       setStatus({ type: 'success', message: 'ATM entry saved successfully!' });
       setAtmData(INITIAL_ATM_DATA);
       setTimeout(() => setStatus({ type: '', message: '' }), 3000);
     } catch (error) {
+      if (error.response?.status === 409) {
+        setStatus({ type: '', message: '' });
+        setAtmDuplicateModal({
+          isOpen: true,
+          existingRecords: error.response.data?.existingRecords || [],
+          newData: error.response.data?.newRecord || payload
+        });
+      } else {
+        setStatus({ type: 'error', message: error.response?.data?.error || 'Failed to save ATM entry' });
+      }
+    }
+  };
+
+  const handleConfirmAtmDuplicate = async () => {
+    if (!atmDuplicateModal.newData) return;
+
+    try {
+      setStatus({ type: 'loading', message: 'Saving ATM entry...' });
+      const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5050';
+      await axios.post(`${API_URL}/api/atm`, {
+        ...atmDuplicateModal.newData,
+        action: 'add'
+      });
+
+      setAtmDuplicateModal({ isOpen: false, existingRecords: [], newData: null });
+      setStatus({ type: 'success', message: 'ATM entry saved successfully!' });
+      setAtmData(INITIAL_ATM_DATA);
+      setTimeout(() => setStatus({ type: '', message: '' }), 3000);
+    } catch (error) {
+      setAtmDuplicateModal({ isOpen: false, existingRecords: [], newData: null });
       setStatus({ type: 'error', message: error.response?.data?.error || 'Failed to save ATM entry' });
     }
+  };
+
+  const handleCancelAtmDuplicate = () => {
+    setAtmDuplicateModal({ isOpen: false, existingRecords: [], newData: null });
+    setStatus({ type: '', message: '' });
   };
 
   const handleSubmit = async (e) => {
@@ -429,6 +472,15 @@ export default function AddRecord() {
           </div>
         </div>
       )}
+
+      <AtmDuplicateModal
+        isOpen={atmDuplicateModal.isOpen}
+        existingRecords={atmDuplicateModal.existingRecords}
+        newData={atmDuplicateModal.newData}
+        isSubmitting={status.type === 'loading'}
+        onConfirm={handleConfirmAtmDuplicate}
+        onCancel={handleCancelAtmDuplicate}
+      />
     </div>
   );
 }

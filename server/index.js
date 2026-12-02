@@ -170,12 +170,28 @@ app.get('/api/atm/search', async (req, res) => {
   }
 });
 
-// Add a new ATM entry
+// Add a new ATM entry (checks for existing customerId unless action === 'add')
 app.post('/api/atm', async (req, res) => {
   try {
     const validation = normalizeAndValidateAtmPayload(req.body);
     if (!validation.valid) {
       return res.status(400).json({ error: validation.error });
+    }
+
+    const forceAdd = req.body?.action === 'add' || req.body?.force === true;
+    if (!forceAdd) {
+      const existingRecords = await AtmRecord.find({
+        customerId: validation.data.customerId
+      }).sort({ createdAt: -1 });
+
+      if (existingRecords.length > 0) {
+        return res.status(409).json({
+          exists: true,
+          message: `Customer ID ${validation.data.customerId} already exists.`,
+          existingRecords,
+          newRecord: validation.data
+        });
+      }
     }
 
     const newAtmRecord = new AtmRecord(validation.data);
