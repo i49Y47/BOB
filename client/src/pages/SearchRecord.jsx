@@ -101,16 +101,16 @@ export default function SearchRecord() {
   };
 
   return (
-    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="clay-card p-8">
-        <h2 className="text-2xl font-bold text-[var(--bob-blue)] mb-6 flex items-center gap-2">
-          <Search className="text-[var(--bob-orange)]" />
+    <div className="space-y-6 sm:space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+      <div className="clay-card p-4 sm:p-6 lg:p-8">
+        <h2 className="text-xl sm:text-2xl font-bold text-[var(--bob-blue)] mb-5 sm:mb-6 flex items-center gap-2">
+          <Search className="text-[var(--bob-orange)] shrink-0" />
           {isAtmModule ? 'ATM Search' : 'Find a Record'}
         </h2>
 
-        <form onSubmit={handleSearch} className="flex flex-col md:flex-row gap-4 items-end">
-          <div className="flex flex-col gap-2 flex-grow">
-            <label className="font-semibold text-gray-700">Module Type</label>
+        <form onSubmit={handleSearch} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4 items-end">
+          <div className={clsx('flex flex-col gap-2', isAtmModule ? 'lg:col-span-3' : 'lg:col-span-4')}>
+            <label className="font-semibold text-gray-700 text-sm sm:text-base">Module Type</label>
             <select 
               value={moduleType} 
               onChange={handleModuleChange}
@@ -126,8 +126,8 @@ export default function SearchRecord() {
           
           {isAtmModule ? (
             <>
-              <div className="flex flex-col gap-2 md:w-52">
-                <label className="font-semibold text-gray-700">Search By</label>
+              <div className="flex flex-col gap-2 lg:col-span-3">
+                <label className="font-semibold text-gray-700 text-sm sm:text-base">Search By</label>
                 <select
                   value={atmSearchBy}
                   onChange={(e) => setAtmSearchBy(e.target.value)}
@@ -141,8 +141,8 @@ export default function SearchRecord() {
                 </select>
               </div>
 
-              <div className="flex flex-col gap-2 flex-grow">
-                <label className="font-semibold text-gray-700">Search Query</label>
+              <div className="flex flex-col gap-2 sm:col-span-2 lg:col-span-4">
+                <label className="font-semibold text-gray-700 text-sm sm:text-base">Search Query</label>
                 <input
                   type="text"
                   value={atmQuery}
@@ -153,8 +153,8 @@ export default function SearchRecord() {
               </div>
             </>
           ) : (
-            <div className="flex flex-col gap-2 flex-grow">
-              <label className="font-semibold text-gray-700">Account Number</label>
+            <div className="flex flex-col gap-2 lg:col-span-6">
+              <label className="font-semibold text-gray-700 text-sm sm:text-base">Account Number</label>
               <input 
                 type="text" 
                 value={accountNumber} 
@@ -168,27 +168,27 @@ export default function SearchRecord() {
           <button 
             type="submit" 
             disabled={status.type === 'loading'}
-            className="clay-btn clay-btn-blue px-8 py-3 mb-[2px] h-[48px] flex items-center justify-center min-w-[120px]"
+            className="clay-btn clay-btn-blue px-6 py-3 h-[48px] flex items-center justify-center w-full sm:col-span-2 lg:col-span-2"
           >
             {status.type === 'loading' ? <Loader2 className="animate-spin" /> : 'Search'}
           </button>
         </form>
 
-        <div className="mt-6 flex justify-center">
-          <div className="inline-flex items-center gap-3 md:gap-6 px-6 py-3 bg-gray-50/80 rounded-2xl border border-gray-100 shadow-sm text-center">
+        <div className="mt-5 sm:mt-6 flex justify-center">
+          <div className="w-full sm:w-auto flex flex-wrap sm:inline-flex items-center justify-center gap-3 sm:gap-6 px-4 sm:px-6 py-3 bg-gray-50/80 rounded-2xl border border-gray-100 shadow-sm text-center">
              <div>
-               <div className="font-mono font-bold text-gray-600 tracking-widest">[ 1 2 3 4 ]</div>
-               <div className="text-[11px] font-medium uppercase tracking-wider text-gray-400 mt-1">Branch Code</div>
+               <div className="font-mono text-sm sm:text-base font-bold text-gray-600 tracking-widest">[ 1 2 3 4 ]</div>
+               <div className="text-[10px] sm:text-[11px] font-medium uppercase tracking-wider text-gray-400 mt-1">Branch Code</div>
              </div>
-             <div className="text-gray-300 font-light text-lg">|</div>
+             <div className="hidden sm:block text-gray-300 font-light text-lg">|</div>
              <div>
-               <div className="font-mono font-bold text-gray-600 tracking-widest">[ 5 6 ]</div>
-               <div className="text-[11px] font-medium uppercase tracking-wider text-gray-400 mt-1">Product Code</div>
+               <div className="font-mono text-sm sm:text-base font-bold text-gray-600 tracking-widest">[ 5 6 ]</div>
+               <div className="text-[10px] sm:text-[11px] font-medium uppercase tracking-wider text-gray-400 mt-1">Product Code</div>
              </div>
-             <div className="text-gray-300 font-light text-lg">|</div>
+             <div className="hidden sm:block text-gray-300 font-light text-lg">|</div>
              <div>
-               <div className="font-mono font-bold text-gray-600 tracking-widest">[ 7 7 6 5 4 3 2 1 ]</div>
-               <div className="text-[11px] font-medium uppercase tracking-wider text-gray-400 mt-1">Your Unique Account Number</div>
+               <div className="font-mono text-sm sm:text-base font-bold text-gray-600 tracking-widest">[ 7 7 6 5 4 3 2 1 ]</div>
+               <div className="text-[10px] sm:text-[11px] font-medium uppercase tracking-wider text-gray-400 mt-1">Your Unique Account Number</div>
              </div>
           </div>
         </div>
@@ -203,15 +203,15 @@ export default function SearchRecord() {
       {result && result.type === 'exact' && (() => {
         const exactResult = result.data;
         return (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 animate-in fade-in zoom-in duration-500">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8 animate-in fade-in zoom-in duration-500">
             
             {/* Details Card */}
-            <div className="clay-card p-8 flex flex-col justify-center">
-              <h3 className="text-xl font-bold text-gray-800 border-b pb-4 mb-4 flex items-center gap-2">
+            <div className="clay-card p-5 sm:p-8 flex flex-col justify-center">
+              <h3 className="text-lg sm:text-xl font-bold text-gray-800 border-b pb-4 mb-4 flex items-center gap-2">
                 <MapPin className="text-[var(--bob-orange)]" /> Record Index Details
               </h3>
               
-              <div className="space-y-4 text-lg">
+              <div className="space-y-3 sm:space-y-4 text-base sm:text-lg">
                 <div className="flex justify-between items-center p-3 rounded-xl bg-white/40">
                   <span className="text-gray-500 font-medium">Module</span>
                   <span className="font-bold text-[var(--bob-blue)]">{exactResult.moduleType}</span>
@@ -247,10 +247,11 @@ export default function SearchRecord() {
             </div>
 
             {/* Rack Visualizer */}
-            <div className="clay-card p-8 bg-[#e6ecf2] flex flex-col items-center">
+            <div className="clay-card p-5 sm:p-8 bg-[#e6ecf2] flex flex-col items-center">
               <h3 className="text-lg font-bold text-gray-700 mb-6 text-center">Visual Position</h3>
               
-              <div className="relative bg-gray-800 rounded-lg p-2 w-full max-w-[240px] shadow-2xl border-4 border-gray-700 mt-4">
+              <div className="pl-8 sm:pl-0 w-full flex justify-center">
+                <div className="relative bg-gray-800 rounded-lg p-2 w-full max-w-[240px] shadow-2xl border-4 border-gray-700 mt-4">
                 {/* Rack Label */}
                 <div className="absolute -top-6 left-1/2 -translate-x-1/2 bg-gray-800 text-white text-xs font-bold px-3 py-1 rounded-t-lg whitespace-nowrap">
                   RACK: {exactResult.rackId}
@@ -314,6 +315,7 @@ export default function SearchRecord() {
                     );
                   });
                 })()}
+                </div>
               </div>
               
               <p className="text-sm text-gray-500 mt-6 text-center">
@@ -325,43 +327,45 @@ export default function SearchRecord() {
       })()}
 
       {result && (result.type === 'all' || result.type === 'partial') && (
-        <div className="clay-card p-8 animate-in fade-in zoom-in duration-500 mt-8">
-          <h3 className="text-xl font-bold text-gray-800 border-b pb-4 mb-4 flex items-center gap-2">
+        <div className="clay-card p-4 sm:p-6 lg:p-8 animate-in fade-in zoom-in duration-500 mt-6 sm:mt-8">
+          <h3 className="text-lg sm:text-xl font-bold text-gray-800 border-b pb-4 mb-4 flex items-center gap-2">
             <Search className="text-[var(--bob-orange)]" /> Search Results
           </h3>
-          <div className="overflow-x-auto">
+
+          {/* Desktop Table View */}
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-gray-100 text-gray-700">
-                  <th className="p-3 border-b">Rack ID</th>
-                  <th className="p-3 border-b">Shelf ID</th>
-                  <th className="p-3 border-b">File Tag</th>
-                  <th className="p-3 border-b">Row Position</th>
+                  <th className="p-3.5 border-b">Rack ID</th>
+                  <th className="p-3.5 border-b">Shelf ID</th>
+                  <th className="p-3.5 border-b">File Tag</th>
+                  <th className="p-3.5 border-b">Row Position</th>
                   {result.type === 'all' ? (
-                    <th className="p-3 border-b">Total Account Numbers</th>
+                    <th className="p-3.5 border-b">Total Account Numbers</th>
                   ) : (
-                    <th className="p-3 border-b">Account Number</th>
+                    <th className="p-3.5 border-b">Account Number</th>
                   )}
                 </tr>
               </thead>
               <tbody>
                 {result.data.map((item, index) => (
                   <tr key={index} className="border-b hover:bg-gray-50">
-                    <td className="p-3 font-semibold">{item.rackId}</td>
-                    <td className="p-3">{item.shelfId}</td>
-                    <td className="p-3 text-[var(--bob-orange)] font-medium">{item.fileTag}</td>
-                    <td className="p-3">
+                    <td className="p-3.5 font-semibold">{item.rackId}</td>
+                    <td className="p-3.5">{item.shelfId}</td>
+                    <td className="p-3.5 text-[var(--bob-orange)] font-medium">{item.fileTag}</td>
+                    <td className="p-3.5">
                       <span className={clsx(
-                        "font-bold px-2 py-1 rounded-full text-xs",
+                        "font-bold px-2.5 py-1 rounded-full text-xs",
                         item.position === 'front' ? "bg-orange-100 text-[var(--bob-orange)]" : "bg-blue-100 text-[var(--bob-blue)]"
                       )}>
                         {item.position === 'front' ? 'FRONT ROW' : 'REAR ROW'}
                       </span>
                     </td>
                     {result.type === 'all' ? (
-                      <td className="p-3 font-bold text-[var(--bob-blue)]">{item.totalAccounts}</td>
+                      <td className="p-3.5 font-bold text-[var(--bob-blue)]">{item.totalAccounts}</td>
                     ) : (
-                      <td className="p-3 font-bold text-[var(--bob-blue)]">{item.accountNumber}</td>
+                      <td className="p-3.5 font-bold text-[var(--bob-blue)] font-mono">{item.accountNumber}</td>
                     )}
                   </tr>
                 ))}
@@ -374,6 +378,52 @@ export default function SearchRecord() {
                 )}
               </tbody>
             </table>
+          </div>
+
+          {/* Mobile Multi-Row Card View */}
+          <div className="md:hidden space-y-3">
+            {result.data.map((item, index) => (
+              <div
+                key={index}
+                className="rounded-2xl bg-white/75 border border-gray-200 p-4 space-y-2.5 shadow-sm"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-gray-100">
+                  <div className="flex items-center gap-2 text-sm">
+                    <span className="font-bold text-gray-800">Rack {item.rackId}</span>
+                    <span className="text-gray-300">&bull;</span>
+                    <span className="font-semibold text-gray-700">Shelf {item.shelfId}</span>
+                  </div>
+                  <span className={clsx(
+                    "font-bold px-2.5 py-1 rounded-full text-xs",
+                    item.position === 'front' ? "bg-orange-100 text-[var(--bob-orange)]" : "bg-blue-100 text-[var(--bob-blue)]"
+                  )}>
+                    {item.position === 'front' ? 'FRONT ROW' : 'REAR ROW'}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div>
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+                      File Tag
+                    </div>
+                    <div className="font-semibold text-[var(--bob-orange)] mt-0.5">{item.fileTag}</div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+                      {result.type === 'all' ? 'Total Accounts' : 'Account Number'}
+                    </div>
+                    <div className="font-bold text-[var(--bob-blue)] font-mono mt-0.5 break-all">
+                      {result.type === 'all' ? item.totalAccounts : item.accountNumber}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+            {result.data.length === 0 && (
+              <div className="p-4 text-center text-gray-500 bg-white/50 rounded-2xl border border-gray-100">
+                No matching records found.
+              </div>
+            )}
           </div>
         </div>
       )}

@@ -114,7 +114,7 @@ export default function AtmEntryFields({ atmData, onChange }) {
         </span>
       </div>
 
-      <div className="flex flex-col gap-2 md:col-span-2">
+      <div className="flex flex-col gap-2">
         <label htmlFor="atm-tracking-id" className="font-semibold text-gray-700">
           Tracking ID (Numeric)
         </label>
@@ -126,7 +126,7 @@ export default function AtmEntryFields({ atmData, onChange }) {
           name="trackingId"
           value={atmData.trackingId}
           onChange={handleTrackingIdChange}
-          className="clay-input font-mono tracking-wider md:max-w-xs"
+          className="clay-input font-mono tracking-wider"
           placeholder="e.g. 35000"
         />
         <span className="text-xs text-gray-500">
