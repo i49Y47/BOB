@@ -3,6 +3,12 @@ const mongoose = require('mongoose');
 const cors = require('cors');
 const dotenv = require('dotenv');
 const Record = require('./models/Record');
+const AtmRecord = require('./models/AtmRecord');
+const {
+  normalizeAndValidateAtmPayload,
+  buildAtmSearchQuery,
+  compareAtmByTrackingId
+} = require('./utils/atmUtils');
 
 dotenv.config();
 
@@ -140,6 +146,79 @@ app.get('/api/records', async (req, res) => {
     res.json(records);
   } catch (error) {
     res.status(500).json({ error: error.message });
+  }
+});
+
+// Search ATM records by Customer ID, Customer Name, or Account Number (last 4 / full 14 digits)
+app.get('/api/atm/search', async (req, res) => {
+  try {
+    const q = req.query.q ?? req.query.query ?? '';
+    const searchBy = req.query.searchBy || 'all';
+    const trimmed = String(q).trim();
+
+    const mongoQuery = buildAtmSearchQuery({ q: trimmed, searchBy });
+    const records = await AtmRecord.find(mongoQuery).sort({ createdAt: -1 });
+    records.sort(compareAtmByTrackingId);
+
+    if (trimmed && records.length === 0) {
+      return res.status(404).json({ error: 'No matching ATM records found' });
+    }
+
+    return res.json({ type: 'atm', data: records });
+  } catch (error) {
+    return res.status(500).json({ error: error.message });
+  }
+});
+
+// Add a new ATM entry
+app.post('/api/atm', async (req, res) => {
+  try {
+    const validation = normalizeAndValidateAtmPayload(req.body);
+    if (!validation.valid) {
+      return res.status(400).json({ error: validation.error });
+    }
+
+    const newAtmRecord = new AtmRecord(validation.data);
+    const savedRecord = await newAtmRecord.save();
+    return res.status(201).json(savedRecord);
+  } catch (error) {
+    return res.status(500).json({ error: error.message });
+  }
+});
+
+// Get all ATM records
+app.get('/api/atm', async (req, res) => {
+  try {
+    const records = await AtmRecord.find().sort({ createdAt: -1 });
+    records.sort(compareAtmByTrackingId);
+    return res.json(records);
+  } catch (error) {
+    return res.status(500).json({ error: error.message });
+  }
+});
+
+// Mark an ATM entry as collected by customer (no longer in branch custody)
+app.patch('/api/atm/:id/collect', async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ error: 'Invalid ATM record ID' });
+    }
+
+    const record = await AtmRecord.findById(id);
+    if (!record) {
+      return res.status(404).json({ error: 'ATM record not found' });
+    }
+
+    if (record.status !== 'collected') {
+      record.status = 'collected';
+      record.collectedAt = new Date();
+      await record.save();
+    }
+
+    return res.json(record);
+  } catch (error) {
+    return res.status(500).json({ error: error.message });
   }
 });
 

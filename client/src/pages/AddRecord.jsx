@@ -1,15 +1,33 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { Save, AlertCircle } from 'lucide-react';
+import AtmEntryFields from '../components/AtmEntryFields';
+import { ATM_MODULE_TYPE, MODULE_OPTIONS } from '../constants/modules';
+
+const INITIAL_ATM_DATA = {
+  customerId: '',
+  customerName: '',
+  fullAccountNumber: '',
+  accountLast4: '',
+  trackingId: ''
+};
 
 export default function AddRecord() {
+  const [searchParams] = useSearchParams();
+  const initialModule = MODULE_OPTIONS.some(opt => opt.value === searchParams.get('module'))
+    ? searchParams.get('module')
+    : 'BC Module';
+
   const [formData, setFormData] = useState({
-    moduleType: 'BC Module',
+    moduleType: initialModule,
     rackId: '',
     shelfId: '',
     position: 'front',
     fileTag: ''
   });
+
+  const [atmData, setAtmData] = useState(INITIAL_ATM_DATA);
 
   const [entryMethod, setEntryMethod] = useState('custom');
 
@@ -23,9 +41,14 @@ export default function AddRecord() {
   const [status, setStatus] = useState({ type: '', message: '' });
   const [duplicateModal, setDuplicateModal] = useState({ isOpen: false, payload: null });
 
+  const isAtmModule = formData.moduleType === ATM_MODULE_TYPE;
+
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
+    if (name === 'moduleType') {
+      setStatus({ type: '', message: '' });
+    }
   };
 
   const handleRangedChange = (e) => {
@@ -33,9 +56,65 @@ export default function AddRecord() {
     setRangedAccounts(prev => ({ ...prev, [name]: value }));
   };
 
+  const handleAtmSubmit = async () => {
+    const customerId = atmData.customerId.trim().toUpperCase();
+    const customerName = atmData.customerName.trim().toUpperCase();
+    const fullAccountNumber = atmData.fullAccountNumber.trim();
+    const accountLast4 = atmData.accountLast4.trim();
+    const trackingId = atmData.trackingId.trim();
+
+    if (!customerId || !/^[A-Z0-9]+$/.test(customerId)) {
+      setStatus({ type: 'error', message: 'Customer ID must be alphanumeric.' });
+      return;
+    }
+
+    if (!customerName) {
+      setStatus({ type: 'error', message: 'Customer name is required.' });
+      return;
+    }
+
+    if (fullAccountNumber && !/^\d{14}$/.test(fullAccountNumber)) {
+      setStatus({ type: 'error', message: 'Full account number must be exactly 14 digits.' });
+      return;
+    }
+
+    const effectiveLast4 = fullAccountNumber ? fullAccountNumber.slice(-4) : accountLast4;
+    if (!/^\d{4}$/.test(effectiveLast4)) {
+      setStatus({ type: 'error', message: 'Enter either the last 4 digits or a 14-digit full account number.' });
+      return;
+    }
+
+    if (!trackingId || !/^\d+$/.test(trackingId)) {
+      setStatus({ type: 'error', message: 'Tracking ID is required and must be numeric.' });
+      return;
+    }
+
+    try {
+      const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5050';
+      await axios.post(`${API_URL}/api/atm`, {
+        customerId,
+        customerName,
+        fullAccountNumber,
+        accountLast4: effectiveLast4,
+        trackingId
+      });
+
+      setStatus({ type: 'success', message: 'ATM entry saved successfully!' });
+      setAtmData(INITIAL_ATM_DATA);
+      setTimeout(() => setStatus({ type: '', message: '' }), 3000);
+    } catch (error) {
+      setStatus({ type: 'error', message: error.response?.data?.error || 'Failed to save ATM entry' });
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setStatus({ type: 'loading', message: 'Saving record...' });
+
+    if (isAtmModule) {
+      await handleAtmSubmit();
+      return;
+    }
 
     let accountNumbers = [];
 
@@ -129,7 +208,7 @@ export default function AddRecord() {
 
       <form onSubmit={handleSubmit} className="space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="flex flex-col gap-2">
+          <div className={`flex flex-col gap-2 ${isAtmModule ? 'md:col-span-2' : ''}`}>
             <label className="font-semibold text-gray-700">Module Type</label>
             <select 
               name="moduleType" 
@@ -137,26 +216,30 @@ export default function AddRecord() {
               onChange={handleChange}
               className="clay-input"
             >
-              <option value="BC Module">BC Module</option>
-              <option value="SB Account Openings">SB Account Openings</option>
-              <option value="Vouchers Files">Vouchers Files</option>
-              <option value="KCC files">KCC Files</option>
-              <option value="Personal Loan">Personal Loan</option>
+              {MODULE_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
             </select>
           </div>
 
-          <div className="flex flex-col gap-2">
-            <label className="font-semibold text-gray-700">File Tag (e.g. BC 1)</label>
-            <input 
-              required
-              type="text" 
-              name="fileTag" 
-              value={formData.fileTag} 
-              onChange={handleChange}
-              className="clay-input"
-              placeholder="Enter file tag"
-            />
-          </div>
+          {isAtmModule ? (
+            <AtmEntryFields atmData={atmData} onChange={setAtmData} />
+          ) : (
+            <>
+              <div className="flex flex-col gap-2">
+                <label className="font-semibold text-gray-700">File Tag (e.g. BC 1)</label>
+                <input 
+                  required
+                  type="text" 
+                  name="fileTag" 
+                  value={formData.fileTag} 
+                  onChange={handleChange}
+                  className="clay-input"
+                  placeholder="Enter file tag"
+                />
+              </div>
 
           <div className="flex flex-col gap-2">
             <label className="font-semibold text-gray-700">Rack ID (e.g. A1)</label>
@@ -293,6 +376,8 @@ export default function AddRecord() {
               </div>
             )}
           </div>
+            </>
+          )}
         </div>
 
         <div className="flex justify-end mt-8">
@@ -301,7 +386,7 @@ export default function AddRecord() {
             disabled={status.type === 'loading'}
             className="clay-btn clay-btn-orange px-8 py-3 text-lg"
           >
-            {status.type === 'loading' ? 'Saving...' : 'Add Record'}
+            {status.type === 'loading' ? 'Saving...' : isAtmModule ? 'Add ATM Entry' : 'Add Record'}
           </button>
         </div>
       </form>

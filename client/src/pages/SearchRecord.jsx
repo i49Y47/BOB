@@ -1,17 +1,42 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { Search, Loader2, MapPin } from 'lucide-react';
 import clsx from 'clsx';
+import AtmSearchResults from '../components/AtmSearchResults';
+import { ATM_MODULE_TYPE, MODULE_OPTIONS } from '../constants/modules';
+
+const ATM_SEARCH_PLACEHOLDERS = {
+  all: 'Customer ID, Name, Last 4, or Tracking ID (empty for all)',
+  customerId: 'Enter alphanumeric Customer ID',
+  customerName: 'Enter customer name',
+  account: 'Enter last 4 digits or 14-digit account number',
+  trackingId: 'Enter numeric Tracking ID'
+};
 
 export default function SearchRecord() {
-  const [accountNumber, setAccountNumber] = useState('071881000');
-  const [moduleType, setModuleType] = useState('BC Module');
+  const [searchParams] = useSearchParams();
+  const initialModule = MODULE_OPTIONS.some(opt => opt.value === searchParams.get('module'))
+    ? searchParams.get('module')
+    : 'BC Module';
+
+  const [accountNumber, setAccountNumber] = useState(
+    initialModule === 'BC Module' ? '071881000' : initialModule === 'Personal Loan' ? '0718060000' : ''
+  );
+  const [moduleType, setModuleType] = useState(initialModule);
+  const [atmQuery, setAtmQuery] = useState('');
+  const [atmSearchBy, setAtmSearchBy] = useState('all');
   const [result, setResult] = useState(null);
   const [status, setStatus] = useState({ type: '', message: '' });
+  const [collectingId, setCollectingId] = useState(null);
+
+  const isAtmModule = moduleType === ATM_MODULE_TYPE;
 
   const handleModuleChange = (e) => {
     const newModule = e.target.value;
     setModuleType(newModule);
+    setResult(null);
+    setStatus({ type: '', message: '' });
     if (newModule === 'BC Module') {
       setAccountNumber('071881000');
     } else if (newModule === 'Personal Loan') {
@@ -19,6 +44,11 @@ export default function SearchRecord() {
     } else {
       setAccountNumber('');
     }
+  };
+
+  const handleAtmQueryChange = (e) => {
+    const value = e.target.value;
+    setAtmQuery(atmSearchBy === 'customerId' ? value.toUpperCase() : value);
   };
 
   const handleSearch = async (e) => {
@@ -29,13 +59,44 @@ export default function SearchRecord() {
 
     try {
       const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5050';
-      const response = await axios.get(`${API_URL}/api/records/search`, {
-        params: { accountNumber: accountNumber.trim(), moduleType }
-      });
-      setResult(response.data);
-      setStatus({ type: 'success', message: 'Record(s) found!' });
+      if (isAtmModule) {
+        const response = await axios.get(`${API_URL}/api/atm/search`, {
+          params: { q: atmQuery.trim(), searchBy: atmSearchBy }
+        });
+        setResult(response.data);
+        setStatus({ type: 'success', message: 'ATM record(s) found!' });
+      } else {
+        const response = await axios.get(`${API_URL}/api/records/search`, {
+          params: { accountNumber: accountNumber.trim(), moduleType }
+        });
+        setResult(response.data);
+        setStatus({ type: 'success', message: 'Record(s) found!' });
+      }
     } catch (error) {
       setStatus({ type: 'error', message: error.response?.data?.error || 'Record not found' });
+    }
+  };
+
+  const handleMarkCollected = async (recordId) => {
+    setCollectingId(recordId);
+    try {
+      const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5050';
+      const response = await axios.patch(`${API_URL}/api/atm/${recordId}/collect`);
+      const updatedRecord = response.data;
+      setResult((prev) => {
+        if (!prev || prev.type !== 'atm') return prev;
+        return {
+          ...prev,
+          data: prev.data.map((item) => (item._id === recordId ? updatedRecord : item))
+        };
+      });
+    } catch (error) {
+      setStatus({
+        type: 'error',
+        message: error.response?.data?.error || 'Failed to mark ATM as collected'
+      });
+    } finally {
+      setCollectingId(null);
     }
   };
 
@@ -44,7 +105,7 @@ export default function SearchRecord() {
       <div className="clay-card p-8">
         <h2 className="text-2xl font-bold text-[var(--bob-blue)] mb-6 flex items-center gap-2">
           <Search className="text-[var(--bob-orange)]" />
-          Find a Record
+          {isAtmModule ? 'ATM Search' : 'Find a Record'}
         </h2>
 
         <form onSubmit={handleSearch} className="flex flex-col md:flex-row gap-4 items-end">
@@ -55,24 +116,54 @@ export default function SearchRecord() {
               onChange={handleModuleChange}
               className="clay-input"
             >
-              <option value="BC Module">BC Module</option>
-              <option value="SB Account Openings">SB Account Openings</option>
-              <option value="Vouchers Files">Vouchers Files</option>
-              <option value="KCC files">KCC Files</option>
-              <option value="Personal Loan">Personal Loan</option>
+              {MODULE_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
             </select>
           </div>
           
-          <div className="flex flex-col gap-2 flex-grow">
-            <label className="font-semibold text-gray-700">Account Number</label>
-            <input 
-              type="text" 
-              value={accountNumber} 
-              onChange={(e) => setAccountNumber(e.target.value)}
-              className="clay-input"
-              placeholder="Enter account number (leave empty for all)"
-            />
-          </div>
+          {isAtmModule ? (
+            <>
+              <div className="flex flex-col gap-2 md:w-52">
+                <label className="font-semibold text-gray-700">Search By</label>
+                <select
+                  value={atmSearchBy}
+                  onChange={(e) => setAtmSearchBy(e.target.value)}
+                  className="clay-input"
+                >
+                  <option value="all">All Fields</option>
+                  <option value="customerId">Customer ID</option>
+                  <option value="customerName">Customer Name</option>
+                  <option value="account">Last 4 / Account No.</option>
+                  <option value="trackingId">Tracking ID</option>
+                </select>
+              </div>
+
+              <div className="flex flex-col gap-2 flex-grow">
+                <label className="font-semibold text-gray-700">Search Query</label>
+                <input
+                  type="text"
+                  value={atmQuery}
+                  onChange={handleAtmQueryChange}
+                  className={clsx('clay-input', atmSearchBy === 'customerId' && 'uppercase font-mono')}
+                  placeholder={ATM_SEARCH_PLACEHOLDERS[atmSearchBy]}
+                />
+              </div>
+            </>
+          ) : (
+            <div className="flex flex-col gap-2 flex-grow">
+              <label className="font-semibold text-gray-700">Account Number</label>
+              <input 
+                type="text" 
+                value={accountNumber} 
+                onChange={(e) => setAccountNumber(e.target.value)}
+                className="clay-input"
+                placeholder="Enter account number (leave empty for all)"
+              />
+            </div>
+          )}
 
           <button 
             type="submit" 
@@ -285,6 +376,13 @@ export default function SearchRecord() {
             </table>
           </div>
         </div>
+      )}
+      {result && result.type === 'atm' && (
+        <AtmSearchResults
+          records={result.data}
+          onMarkCollected={handleMarkCollected}
+          collectingId={collectingId}
+        />
       )}
     </div>
   );

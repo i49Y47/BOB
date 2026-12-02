@@ -1,0 +1,161 @@
+/**
+ * Escapes special regular expression characters in user-provided search text.
+ */
+function escapeRegex(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Normalizes and validates an incoming ATM entry payload.
+ * Supports saving last 4 digits, a 14-digit full account number, or both.
+ */
+function normalizeAndValidateAtmPayload(body = {}) {
+  const customerId = String(body.customerId ?? '').trim().toUpperCase();
+  const customerName = String(body.customerName ?? '').trim().toUpperCase();
+  const fullAccountNumber = String(body.fullAccountNumber ?? '').trim();
+  let accountLast4 = String(body.accountLast4 ?? '').trim();
+  let productCode = String(body.productCode ?? '').trim();
+  const trackingId = String(body.trackingId ?? '').trim();
+
+  if (!customerId || !/^[A-Z0-9]+$/.test(customerId)) {
+    return {
+      valid: false,
+      error: 'Customer ID is required and must be alphanumeric.'
+    };
+  }
+
+  if (!customerName) {
+    return {
+      valid: false,
+      error: 'Customer name is required.'
+    };
+  }
+
+  if (fullAccountNumber && !/^\d{14}$/.test(fullAccountNumber)) {
+    return {
+      valid: false,
+      error: 'Full account number must be exactly 14 digits.'
+    };
+  }
+
+  if (fullAccountNumber) {
+    const derivedLast4 = fullAccountNumber.slice(-4);
+    if (!accountLast4) {
+      accountLast4 = derivedLast4;
+    } else if (!/^\d{4}$/.test(accountLast4)) {
+      return {
+        valid: false,
+        error: 'Last 4 digits of account number must be exactly 4 digits.'
+      };
+    } else if (accountLast4 !== derivedLast4) {
+      return {
+        valid: false,
+        error: 'Last 4 digits must match the end of the 14-digit account number.'
+      };
+    }
+  } else if (!/^\d{4}$/.test(accountLast4)) {
+    return {
+      valid: false,
+      error: 'Please enter the last 4 digits or the full 14-digit account number.'
+    };
+  }
+
+  if (!productCode && fullAccountNumber) {
+    productCode = fullAccountNumber.slice(4, 6);
+  }
+
+  if (productCode && !/^\d{2}$/.test(productCode)) {
+    return {
+      valid: false,
+      error: 'Type of account (product code) must be a 2-digit number.'
+    };
+  }
+
+  if (!trackingId || !/^\d+$/.test(trackingId)) {
+    return {
+      valid: false,
+      error: 'Tracking ID is required and must be numeric.'
+    };
+  }
+
+  return {
+    valid: true,
+    data: {
+      customerId,
+      customerName,
+      accountLast4,
+      fullAccountNumber,
+      productCode,
+      trackingId
+    }
+  };
+}
+
+/**
+ * Builds a MongoDB filter for searching ATM records by Customer ID,
+ * Customer Name, or Account Number (last 4 digits or full 14 digits).
+ */
+function buildAtmSearchQuery({ q = '', searchBy = 'all' } = {}) {
+  const term = String(q ?? '').trim();
+  if (!term) {
+    return {};
+  }
+
+  const escaped = escapeRegex(term);
+  const upperEscaped = escapeRegex(term.toUpperCase());
+
+  if (searchBy === 'customerId') {
+    return { customerId: { $regex: upperEscaped, $options: 'i' } };
+  }
+
+  if (searchBy === 'customerName') {
+    return { customerName: { $regex: escaped, $options: 'i' } };
+  }
+
+  if (searchBy === 'account') {
+    return {
+      $or: [
+        { accountLast4: { $regex: escaped } },
+        { fullAccountNumber: { $regex: escaped } }
+      ]
+    };
+  }
+
+  if (searchBy === 'trackingId') {
+    return { trackingId: { $regex: escaped } };
+  }
+
+  return {
+    $or: [
+      { customerId: { $regex: upperEscaped, $options: 'i' } },
+      { customerName: { $regex: escaped, $options: 'i' } },
+      { accountLast4: { $regex: escaped } },
+      { fullAccountNumber: { $regex: escaped } },
+      { trackingId: { $regex: escaped } }
+    ]
+  };
+}
+
+/**
+ * Comparator to sort ATM records numerically by Tracking ID (ascending),
+ * grouping shared tracking IDs cleanly by product code.
+ */
+function compareAtmByTrackingId(a, b) {
+  const rawA = String(a?.trackingId ?? '').trim();
+  const rawB = String(b?.trackingId ?? '').trim();
+  if (!rawA && !rawB) return 0;
+  if (!rawA) return 1;
+  if (!rawB) return -1;
+
+  const numDiff = Number(rawA) - Number(rawB);
+  if (numDiff !== 0) return numDiff;
+
+  return String(a?.productCode ?? '').localeCompare(String(b?.productCode ?? ''));
+}
+
+module.exports = {
+  escapeRegex,
+  normalizeAndValidateAtmPayload,
+  buildAtmSearchQuery,
+  compareAtmByTrackingId
+};
