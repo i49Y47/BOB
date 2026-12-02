@@ -232,9 +232,9 @@ export default function AddRecord() {
   };
 
   return (
-    <div className="clay-card p-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <h2 className="text-2xl font-bold text-[var(--bob-blue)] mb-6 flex items-center gap-2">
-        <Save className="text-[var(--bob-orange)]" />
+    <div className="clay-card p-4 sm:p-6 lg:p-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+      <h2 className="text-xl sm:text-2xl font-bold text-[var(--bob-blue)] mb-5 sm:mb-6 flex items-center gap-2">
+        <Save className="text-[var(--bob-orange)] shrink-0" />
         Add New Record
       </h2>
 
@@ -250,8 +250,8 @@ export default function AddRecord() {
       )}
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className={`flex flex-col gap-2 ${isAtmModule ? 'md:col-span-2' : ''}`}>
+        <div className={`grid grid-cols-1 md:grid-cols-2 ${isAtmModule ? 'lg:grid-cols-3' : 'lg:grid-cols-4'} gap-4 sm:gap-6`}>
+          <div className="flex flex-col gap-2">
             <label className="font-semibold text-gray-700">Module Type</label>
             <select 
               name="moduleType" 
@@ -311,9 +311,9 @@ export default function AddRecord() {
             />
           </div>
 
-          <div className="flex flex-col gap-2 md:col-span-2">
+          <div className="flex flex-col gap-2 col-span-full">
             <label className="font-semibold text-gray-700">Position in Slab</label>
-            <div className="flex gap-4">
+            <div className="flex flex-wrap gap-4">
               <label className="flex items-center gap-2 cursor-pointer">
                 <input 
                   type="radio" 
@@ -339,9 +339,9 @@ export default function AddRecord() {
             </div>
           </div>
 
-          <div className="flex flex-col gap-2 md:col-span-2 mt-4 pt-4 border-t border-gray-200">
+          <div className="flex flex-col gap-2 col-span-full mt-2 sm:mt-4 pt-4 border-t border-gray-200">
             <label className="font-semibold text-gray-700">File Type (Account Numbers)</label>
-            <div className="flex gap-4 mb-4">
+            <div className="flex flex-wrap gap-4 mb-4">
               <label className="flex items-center gap-2 cursor-pointer">
                 <input 
                   type="radio" 
@@ -423,11 +423,11 @@ export default function AddRecord() {
           )}
         </div>
 
-        <div className="flex justify-end mt-8">
+        <div className="flex justify-end mt-6 sm:mt-8">
           <button 
             type="submit" 
             disabled={status.type === 'loading'}
-            className="clay-btn clay-btn-orange px-8 py-3 text-lg"
+            className="clay-btn clay-btn-orange w-full sm:w-auto px-8 py-3 text-base sm:text-lg"
           >
             {status.type === 'loading' ? 'Saving...' : isAtmModule ? 'Add ATM Entry' : 'Add Record'}
           </button>
@@ -437,7 +437,7 @@ export default function AddRecord() {
       {/* Duplicate Modal Overlay */}
       {duplicateModal.isOpen && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="clay-card max-w-md w-full p-8 animate-in zoom-in-95 duration-300">
+          <div className="clay-card max-w-md w-full max-h-[90vh] overflow-y-auto p-5 sm:p-8 animate-in zoom-in-95 duration-300">
             <div className="flex items-center gap-3 text-red-500 mb-4">
               <AlertCircle size={28} />
               <h3 className="text-xl font-bold">File Tag Already Exists!</h3>

@@ -26,7 +26,7 @@ export default function AtmDuplicateModal({
       aria-labelledby="atm-duplicate-title"
       className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-200"
     >
-      <div className="clay-card max-w-2xl w-full p-6 md:p-8 animate-in zoom-in-95 duration-300">
+      <div className="clay-card max-w-3xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 lg:p-8 animate-in zoom-in-95 duration-300">
         <div className="flex items-center gap-3 text-amber-600 mb-3">
           <AlertCircle size={28} />
           <h3 id="atm-duplicate-title" className="text-xl font-bold">
