@@ -27,8 +27,31 @@ app.use(express.json());
 
 // Connect to MongoDB
 mongoose.connect(process.env.MONGO_URI || 'mongodb://localhost:27017/bob-records')
-  .then(() => console.log('MongoDB connected'))
+  .then(() => {
+    console.log('MongoDB connected');
+    if (getSheetConfig().webhookUrl) {
+      runGuardedSheetSync().catch((err) => {
+        console.error('Initial Google Sheet sync error:', err.message);
+      });
+    }
+  })
   .catch(err => console.error('MongoDB connection error:', err));
+
+// Health check routes (useful for Render / uptime checks)
+app.get('/', (req, res) => {
+  res.json({
+    ok: true,
+    service: 'BOB Record Room Manager API',
+    dbConnected: mongoose.connection.readyState === 1
+  });
+});
+
+app.get('/health', (req, res) => {
+  res.json({
+    ok: true,
+    dbConnected: mongoose.connection.readyState === 1
+  });
+});
 
 // API Routes
 
