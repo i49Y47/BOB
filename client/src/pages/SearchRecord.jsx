@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import axios from 'axios';
-import { Search, Loader2, MapPin } from 'lucide-react';
+import { Search, Loader2, MapPin, RefreshCw } from 'lucide-react';
 import clsx from 'clsx';
 import AtmSearchResults from '../components/AtmSearchResults';
 import { ATM_MODULE_TYPE, MODULE_OPTIONS } from '../constants/modules';
@@ -29,6 +29,7 @@ export default function SearchRecord() {
   const [result, setResult] = useState(null);
   const [status, setStatus] = useState({ type: '', message: '' });
   const [collectingId, setCollectingId] = useState(null);
+  const [syncState, setSyncState] = useState({ loading: false, type: '', message: '' });
 
   const isAtmModule = moduleType === ATM_MODULE_TYPE;
 
@@ -100,13 +101,65 @@ export default function SearchRecord() {
     }
   };
 
+  const handleSyncSheet = async () => {
+    setSyncState({ loading: true, type: '', message: '' });
+    try {
+      const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5050';
+      const response = await axios.post(`${API_URL}/api/atm/sync-from-sheet`);
+      const { importedCount = 0, updatedCount = 0, pushedCount = 0 } = response.data;
+      setSyncState({
+        loading: false,
+        type: 'success',
+        message: `Sheet synced: ${importedCount} added from sheet, ${updatedCount} updated from sheet, ${pushedCount} pushed to sheet.`
+      });
+
+      if (result?.type === 'atm') {
+        const refreshed = await axios.get(`${API_URL}/api/atm/search`, {
+          params: { q: atmQuery.trim(), searchBy: atmSearchBy }
+        });
+        setResult(refreshed.data);
+      }
+    } catch (error) {
+      setSyncState({
+        loading: false,
+        type: 'error',
+        message: error.response?.data?.error || 'Failed to sync with Google Sheet'
+      });
+    }
+  };
+
   return (
     <div className="space-y-6 sm:space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="clay-card p-4 sm:p-6 lg:p-8">
-        <h2 className="text-xl sm:text-2xl font-bold text-[var(--bob-blue)] mb-5 sm:mb-6 flex items-center gap-2">
-          <Search className="text-[var(--bob-orange)] shrink-0" />
-          {isAtmModule ? 'ATM Search' : 'Find a Record'}
-        </h2>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 sm:mb-6">
+          <h2 className="text-xl sm:text-2xl font-bold text-[var(--bob-blue)] flex items-center gap-2">
+            <Search className="text-[var(--bob-orange)] shrink-0" />
+            {isAtmModule ? 'ATM Search' : 'Find a Record'}
+          </h2>
+
+          {isAtmModule && (
+            <button
+              type="button"
+              disabled={syncState.loading}
+              onClick={handleSyncSheet}
+              className="clay-btn px-4 py-2 text-xs sm:text-sm text-[var(--bob-blue)] inline-flex items-center justify-center gap-2 w-full sm:w-auto disabled:opacity-60"
+            >
+              <RefreshCw size={15} className={clsx(syncState.loading && 'animate-spin')} />
+              <span>{syncState.loading ? 'Syncing Sheet...' : 'Sync Google Sheet'}</span>
+            </button>
+          )}
+        </div>
+
+        {isAtmModule && syncState.message && (
+          <div
+            className={clsx(
+              'mb-5 p-3.5 rounded-xl text-sm font-medium',
+              syncState.type === 'error' ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'
+            )}
+          >
+            {syncState.message}
+          </div>
+        )}
 
         <form onSubmit={handleSearch} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4 items-end">
           <div className={clsx('flex flex-col gap-2', isAtmModule ? 'lg:col-span-3' : 'lg:col-span-4')}>

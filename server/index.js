@@ -9,6 +9,13 @@ const {
   buildAtmSearchQuery,
   compareAtmByTrackingId
 } = require('./utils/atmUtils');
+const {
+  getSheetConfig,
+  pushRecordToGoogleSheet,
+  upsertAtmRecordFromSheetRow,
+  syncAtmWithGoogleSheet,
+  serializeAtmForSheet
+} = require('./utils/sheetSync');
 
 dotenv.config();
 
@@ -196,7 +203,11 @@ app.post('/api/atm', async (req, res) => {
 
     const newAtmRecord = new AtmRecord(validation.data);
     const savedRecord = await newAtmRecord.save();
-    return res.status(201).json(savedRecord);
+    const sheetResult = await pushRecordToGoogleSheet('upsert', savedRecord);
+    return res.status(201).json({
+      ...savedRecord.toObject(),
+      sheetSynced: !sheetResult?.error && !sheetResult?.skipped
+    });
   } catch (error) {
     return res.status(500).json({ error: error.message });
   }
@@ -232,7 +243,79 @@ app.patch('/api/atm/:id/collect', async (req, res) => {
       await record.save();
     }
 
+    await pushRecordToGoogleSheet('upsert', record);
     return res.json(record);
+  } catch (error) {
+    return res.status(500).json({ error: error.message });
+  }
+});
+
+// Check Google Sheet sync configuration status
+app.get('/api/atm/sheet-status', (req, res) => {
+  const { webhookUrl } = getSheetConfig();
+  const rawInterval = Number(process.env.SHEET_SYNC_INTERVAL_MS ?? 30000);
+  const intervalMs = Number.isFinite(rawInterval) && rawInterval > 0 ? rawInterval : 0;
+  return res.json({
+    configured: Boolean(webhookUrl),
+    autoSyncIntervalMs: webhookUrl ? intervalMs : 0
+  });
+});
+
+// Webhook called by Google Apps Script when a row is added/edited in Google Sheets
+app.post('/api/atm/sheet-sync', async (req, res) => {
+  try {
+    const { secret } = getSheetConfig();
+    const providedSecret = String(
+      req.headers['x-sheet-secret'] ?? req.body?.secret ?? ''
+    ).trim();
+
+    if (secret && providedSecret !== secret) {
+      return res.status(401).json({ error: 'Invalid sheet sync secret' });
+    }
+
+    const rowPayload = req.body?.record || req.body;
+    const result = await upsertAtmRecordFromSheetRow(AtmRecord, rowPayload);
+    if (!result.valid) {
+      return res.status(400).json({ error: result.error });
+    }
+
+    return res.json({
+      ok: true,
+      action: result.action,
+      record: serializeAtmForSheet(result.record)
+    });
+  } catch (error) {
+    return res.status(500).json({ error: error.message });
+  }
+});
+
+let isSheetSyncRunning = false;
+
+async function runGuardedSheetSync() {
+  if (isSheetSyncRunning) {
+    return { busy: true };
+  }
+  isSheetSyncRunning = true;
+  try {
+    return await syncAtmWithGoogleSheet(AtmRecord);
+  } finally {
+    isSheetSyncRunning = false;
+  }
+}
+
+// Manual or scheduled two-way sync between MongoDB and Google Sheets
+app.post('/api/atm/sync-from-sheet', async (req, res) => {
+  try {
+    const summary = await runGuardedSheetSync();
+    if (summary.busy) {
+      return res.status(409).json({ error: 'Sync already in progress, please retry shortly.' });
+    }
+    if (!summary.configured) {
+      return res.status(400).json({
+        error: summary.message || 'Google Sheet webhook URL is not configured.'
+      });
+    }
+    return res.json(summary);
   } catch (error) {
     return res.status(500).json({ error: error.message });
   }
@@ -240,4 +323,17 @@ app.patch('/api/atm/:id/collect', async (req, res) => {
 
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
+
+  const { webhookUrl } = getSheetConfig();
+  const rawInterval = Number(process.env.SHEET_SYNC_INTERVAL_MS ?? 30000);
+  if (webhookUrl && Number.isFinite(rawInterval) && rawInterval > 0) {
+    setInterval(() => {
+      if (mongoose.connection.readyState === 1) {
+        runGuardedSheetSync().catch((err) => {
+          console.error('Scheduled Google Sheet sync error:', err.message);
+        });
+      }
+    }, rawInterval);
+    console.log(`Google Sheet auto-sync enabled (every ${rawInterval / 1000}s)`);
+  }
 });
