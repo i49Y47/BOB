@@ -1,6 +1,11 @@
 const mongoose = require('mongoose');
 const { normalizeAndValidateAtmPayload } = require('./atmUtils');
 
+function isDeleteMarker(rawStatus) {
+  const normalized = String(rawStatus ?? '').trim().toLowerCase();
+  return normalized === 'delete' || normalized === 'deleted';
+}
+
 function parseSheetRowStatus(rawStatus) {
   const normalized = String(rawStatus ?? '').trim().toLowerCase();
   if (normalized === 'collected' || normalized === 'collected by customer') {
@@ -80,6 +85,21 @@ async function pushRecordToGoogleSheet(action, record, fetchImpl = fetch) {
   }
 }
 
+async function deleteRecordFromGoogleSheet(recordId, fetchImpl = fetch) {
+  try {
+    return await postToGoogleSheet(
+      {
+        action: 'delete',
+        recordId: String(recordId ?? '')
+      },
+      fetchImpl
+    );
+  } catch (error) {
+    console.error('Google Sheet delete error:', error.message);
+    return { error: error.message };
+  }
+}
+
 async function fetchRowsFromGoogleSheet(fetchImpl = fetch) {
   const { webhookUrl, secret } = getSheetConfig();
   if (!webhookUrl) {
@@ -115,6 +135,15 @@ function parseOptionalDate(value) {
  * Applies an incoming Google Sheet row to MongoDB (create or update).
  */
 async function upsertAtmRecordFromSheetRow(AtmRecordModel, rawRow) {
+  const rawId = String(rawRow._id ?? rawRow.recordId ?? '').trim();
+
+  if (isDeleteMarker(rawRow.status ?? rawRow.custodyStatus)) {
+    if (rawId && mongoose.Types.ObjectId.isValid(rawId)) {
+      await AtmRecordModel.findByIdAndDelete(rawId);
+    }
+    return { valid: true, action: 'deleted', recordId: rawId };
+  }
+
   const validation = normalizeAndValidateAtmPayload(rawRow);
   if (!validation.valid) {
     return { valid: false, error: validation.error };
@@ -124,7 +153,6 @@ async function upsertAtmRecordFromSheetRow(AtmRecordModel, rawRow) {
   const parsedCollectedAt = parseOptionalDate(rawRow.collectedAt);
   const collectedAt = status === 'collected' ? (parsedCollectedAt || new Date()) : null;
 
-  const rawId = String(rawRow._id ?? rawRow.recordId ?? '').trim();
   if (rawId && mongoose.Types.ObjectId.isValid(rawId)) {
     const existing = await AtmRecordModel.findById(rawId);
     if (existing) {
@@ -169,12 +197,29 @@ async function syncAtmWithGoogleSheet(AtmRecordModel, fetchImpl = fetch) {
 
   let importedCount = 0;
   let updatedCount = 0;
+  let deletedCount = 0;
   let skippedCount = 0;
   const rowsToBind = [];
   const recordsToPush = [];
+  const rowsToDelete = [];
 
   for (const row of rows) {
     const rawId = String(row._id ?? row.recordId ?? '').trim();
+
+    if (isDeleteMarker(row.status ?? row.custodyStatus)) {
+      if (rawId && mongoose.Types.ObjectId.isValid(rawId)) {
+        if (mongoById.has(rawId)) {
+          await AtmRecordModel.findByIdAndDelete(rawId);
+          deletedCount += 1;
+        }
+        seenMongoIds.add(rawId);
+      }
+      if (row.rowNumber || rawId) {
+        rowsToDelete.push({ rowNumber: row.rowNumber, recordId: rawId });
+      }
+      continue;
+    }
+
     const validation = normalizeAndValidateAtmPayload(row);
 
     if (!validation.valid) {
@@ -234,22 +279,29 @@ async function syncAtmWithGoogleSheet(AtmRecordModel, fetchImpl = fetch) {
     await postToGoogleSheet({ action: 'bulk_upsert', records: recordsToPush }, fetchImpl);
   }
 
+  if (rowsToDelete.length > 0) {
+    await postToGoogleSheet({ action: 'delete_rows', rows: rowsToDelete }, fetchImpl);
+  }
+
   return {
     configured: true,
     importedCount,
     updatedCount,
+    deletedCount,
     pushedCount: recordsToPush.length,
     skippedCount
   };
 }
 
 module.exports = {
+  isDeleteMarker,
   parseSheetRowStatus,
   formatStatusLabel,
   serializeAtmForSheet,
   getSheetConfig,
   postToGoogleSheet,
   pushRecordToGoogleSheet,
+  deleteRecordFromGoogleSheet,
   fetchRowsFromGoogleSheet,
   upsertAtmRecordFromSheetRow,
   syncAtmWithGoogleSheet

@@ -12,6 +12,7 @@ const {
 const {
   getSheetConfig,
   pushRecordToGoogleSheet,
+  deleteRecordFromGoogleSheet,
   upsertAtmRecordFromSheetRow,
   syncAtmWithGoogleSheet,
   serializeAtmForSheet
@@ -273,6 +274,26 @@ app.patch('/api/atm/:id/collect', async (req, res) => {
   }
 });
 
+// Delete an ATM entry from both MongoDB and Google Sheets
+app.delete('/api/atm/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ error: 'Invalid ATM record ID' });
+    }
+
+    const deleted = await AtmRecord.findByIdAndDelete(id);
+    if (!deleted) {
+      return res.status(404).json({ error: 'ATM record not found' });
+    }
+
+    await deleteRecordFromGoogleSheet(id);
+    return res.json({ ok: true, deletedId: id });
+  } catch (error) {
+    return res.status(500).json({ error: error.message });
+  }
+});
+
 // Check Google Sheet sync configuration status
 app.get('/api/atm/sheet-status', (req, res) => {
   const { webhookUrl } = getSheetConfig();
@@ -302,11 +323,42 @@ app.post('/api/atm/sheet-sync', async (req, res) => {
       return res.status(400).json({ error: result.error });
     }
 
+    if (result.action === 'deleted') {
+      return res.json({
+        ok: true,
+        action: 'deleted',
+        deletedId: result.recordId
+      });
+    }
+
     return res.json({
       ok: true,
       action: result.action,
       record: serializeAtmForSheet(result.record)
     });
+  } catch (error) {
+    return res.status(500).json({ error: error.message });
+  }
+});
+
+// Webhook called by Google Apps Script to delete a row's record from MongoDB
+app.post('/api/atm/sheet-delete', async (req, res) => {
+  try {
+    const { secret } = getSheetConfig();
+    const providedSecret = String(
+      req.headers['x-sheet-secret'] ?? req.body?.secret ?? ''
+    ).trim();
+
+    if (secret && providedSecret !== secret) {
+      return res.status(401).json({ error: 'Invalid sheet sync secret' });
+    }
+
+    const recordId = String(req.body?.recordId ?? req.body?._id ?? '').trim();
+    if (recordId && mongoose.Types.ObjectId.isValid(recordId)) {
+      await AtmRecord.findByIdAndDelete(recordId);
+    }
+
+    return res.json({ ok: true, deletedId: recordId });
   } catch (error) {
     return res.status(500).json({ error: error.message });
   }

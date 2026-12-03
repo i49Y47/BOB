@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CreditCard, CheckCircle2, UserCheck, Loader2, ArrowUpDown } from 'lucide-react';
+import { CreditCard, CheckCircle2, UserCheck, Loader2, ArrowUpDown, Trash2 } from 'lucide-react';
 import clsx from 'clsx';
 
 function formatCollectedDate(value) {
@@ -76,9 +76,100 @@ function CustodyBadge({ isCollected, collectedAt }) {
   );
 }
 
-export default function AtmSearchResults({ records, onMarkCollected, collectingId }) {
+function AtmRowActions({
+  item,
+  isCollected,
+  isUpdating,
+  isDeleting,
+  isConfirmingDelete,
+  onMarkCollected,
+  onRequestDelete,
+  onCancelDelete,
+  onConfirmDelete,
+  fullWidthMobile = false
+}) {
+  if (isConfirmingDelete) {
+    return (
+      <div className={clsx('inline-flex items-center gap-2', fullWidthMobile && 'w-full justify-end')}>
+        <button
+          type="button"
+          disabled={isDeleting}
+          onClick={onCancelDelete}
+          className="clay-btn px-3 py-1.5 text-xs text-gray-600 disabled:opacity-60"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          disabled={isDeleting}
+          onClick={() => onConfirmDelete?.(item._id)}
+          className="clay-btn bg-red-600 text-white px-3 py-1.5 text-xs inline-flex items-center gap-1.5 disabled:opacity-60"
+        >
+          {isDeleting ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
+          <span>{isDeleting ? 'Deleting...' : 'Confirm Delete'}</span>
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={clsx(
+        'inline-flex items-center gap-2',
+        fullWidthMobile ? 'w-full flex-col sm:flex-row sm:justify-end' : 'justify-end'
+      )}
+    >
+      {isCollected ? (
+        <span className="text-xs font-medium text-gray-400 whitespace-nowrap">
+          No longer in custody
+        </span>
+      ) : (
+        <button
+          type="button"
+          disabled={isUpdating || isDeleting || !item._id}
+          onClick={() => onMarkCollected?.(item._id)}
+          title="Mark ATM as collected by customer (no longer under custody)"
+          className={clsx(
+            'clay-btn clay-btn-blue px-3.5 py-2 text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-60',
+            fullWidthMobile && 'w-full sm:w-auto py-2.5 text-sm'
+          )}
+        >
+          {isUpdating ? (
+            <Loader2 size={14} className="animate-spin" />
+          ) : (
+            <UserCheck size={14} />
+          )}
+          <span>{isUpdating ? 'Updating...' : 'Mark Collected by Customer'}</span>
+        </button>
+      )}
+
+      <button
+        type="button"
+        disabled={isUpdating || isDeleting || !item._id}
+        onClick={() => onRequestDelete?.(item._id)}
+        title="Delete entry from both MongoDB and Google Sheets"
+        className={clsx(
+          'clay-btn px-3 py-2 text-xs text-red-600 hover:bg-red-50 inline-flex items-center justify-center gap-1 whitespace-nowrap disabled:opacity-60',
+          fullWidthMobile && 'w-full sm:w-auto py-2.5 text-sm'
+        )}
+      >
+        <Trash2 size={14} />
+        <span>Delete</span>
+      </button>
+    </div>
+  );
+}
+
+export default function AtmSearchResults({
+  records,
+  onMarkCollected,
+  collectingId,
+  onDeleteRecord,
+  deletingId
+}) {
   const [custodyFilter, setCustodyFilter] = useState('all');
   const [sortBy, setSortBy] = useState('tracking_asc');
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
   const inCustodyCount = records.filter((item) => item.status !== 'collected').length;
   const collectedCount = records.length - inCustodyCount;
@@ -176,6 +267,8 @@ export default function AtmSearchResults({ records, onMarkCollected, collectingI
             {sortedRecords.map((item) => {
               const isCollected = item.status === 'collected';
               const isUpdating = collectingId === item._id;
+              const isDeleting = deletingId === item._id;
+              const isConfirmingDelete = confirmDeleteId === item._id;
 
               return (
                 <tr
@@ -205,26 +298,20 @@ export default function AtmSearchResults({ records, onMarkCollected, collectingI
                     <CustodyBadge isCollected={isCollected} collectedAt={item.collectedAt} />
                   </td>
                   <td className="p-3.5 text-right">
-                    {isCollected ? (
-                      <span className="text-xs font-medium text-gray-400 whitespace-nowrap">
-                        No longer in custody
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={isUpdating || !item._id}
-                        onClick={() => onMarkCollected?.(item._id)}
-                        title="Mark ATM as collected by customer (no longer under custody)"
-                        className="clay-btn clay-btn-blue px-3.5 py-2 text-xs inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-60"
-                      >
-                        {isUpdating ? (
-                          <Loader2 size={14} className="animate-spin" />
-                        ) : (
-                          <UserCheck size={14} />
-                        )}
-                        <span>{isUpdating ? 'Updating...' : 'Mark Collected by Customer'}</span>
-                      </button>
-                    )}
+                    <AtmRowActions
+                      item={item}
+                      isCollected={isCollected}
+                      isUpdating={isUpdating}
+                      isDeleting={isDeleting}
+                      isConfirmingDelete={isConfirmingDelete}
+                      onMarkCollected={onMarkCollected}
+                      onRequestDelete={setConfirmDeleteId}
+                      onCancelDelete={() => setConfirmDeleteId(null)}
+                      onConfirmDelete={async (id) => {
+                        await onDeleteRecord?.(id);
+                        setConfirmDeleteId(null);
+                      }}
+                    />
                   </td>
                 </tr>
               );
@@ -245,6 +332,8 @@ export default function AtmSearchResults({ records, onMarkCollected, collectingI
         {sortedRecords.map((item) => {
           const isCollected = item.status === 'collected';
           const isUpdating = collectingId === item._id;
+          const isDeleting = deletingId === item._id;
+          const isConfirmingDelete = confirmDeleteId === item._id;
 
           return (
             <div
@@ -285,28 +374,23 @@ export default function AtmSearchResults({ records, onMarkCollected, collectingI
                 </div>
               </div>
 
-              {/* Row 3: Custody Action */}
+              {/* Row 3: Custody & Delete Actions */}
               <div className="pt-2 border-t border-gray-100 flex justify-end">
-                {isCollected ? (
-                  <span className="text-xs font-medium text-gray-400">
-                    No longer in custody
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={isUpdating || !item._id}
-                    onClick={() => onMarkCollected?.(item._id)}
-                    title="Mark ATM as collected by customer (no longer under custody)"
-                    className="clay-btn clay-btn-blue w-full sm:w-auto px-4 py-2.5 text-sm inline-flex items-center justify-center gap-2 disabled:opacity-60"
-                  >
-                    {isUpdating ? (
-                      <Loader2 size={16} className="animate-spin" />
-                    ) : (
-                      <UserCheck size={16} />
-                    )}
-                    <span>{isUpdating ? 'Updating...' : 'Mark Collected by Customer'}</span>
-                  </button>
-                )}
+                <AtmRowActions
+                  item={item}
+                  isCollected={isCollected}
+                  isUpdating={isUpdating}
+                  isDeleting={isDeleting}
+                  isConfirmingDelete={isConfirmingDelete}
+                  onMarkCollected={onMarkCollected}
+                  onRequestDelete={setConfirmDeleteId}
+                  onCancelDelete={() => setConfirmDeleteId(null)}
+                  onConfirmDelete={async (id) => {
+                    await onDeleteRecord?.(id);
+                    setConfirmDeleteId(null);
+                  }}
+                  fullWidthMobile
+                />
               </div>
             </div>
           );

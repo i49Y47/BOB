@@ -31,6 +31,7 @@ function onOpen() {
     .createMenu('BOB ATM Sync')
     .addItem('Setup Sheet Headers', 'setupAtmSheet')
     .addItem('Push All Rows to MongoDB', 'pushAllRowsToBackend')
+    .addItem('Delete Selected Row (Both)', 'deleteSelectedRowInBoth')
     .addToUi();
 }
 
@@ -190,15 +191,49 @@ function doPost(e) {
       return jsonResponse({ ok: true, bound: body.bindings.length });
     }
 
+    if (action === 'delete' && body.recordId) {
+      const existingRow = findRowIndexById(sheet, String(body.recordId).trim());
+      if (existingRow !== -1) {
+        sheet.deleteRow(existingRow);
+      }
+      return jsonResponse({ ok: true, deleted: existingRow !== -1 });
+    }
+
+    if (action === 'delete_rows' && Array.isArray(body.rows)) {
+      const rowIndexes = new Set();
+      body.rows.forEach((item) => {
+        if (item.recordId) {
+          const found = findRowIndexById(sheet, String(item.recordId).trim());
+          if (found !== -1) {
+            rowIndexes.add(found);
+            return;
+          }
+        }
+        if (item.rowNumber >= 2 && item.rowNumber <= sheet.getLastRow()) {
+          rowIndexes.add(item.rowNumber);
+        }
+      });
+      Array.from(rowIndexes).sort((a, b) => b - a).forEach((rowIdx) => {
+        sheet.deleteRow(rowIdx);
+      });
+      return jsonResponse({ ok: true, deletedCount: rowIndexes.size });
+    }
+
     return jsonResponse({ error: 'Unsupported action' });
   } finally {
     lock.releaseLock();
   }
 }
 
+function isDeleteStatus(value) {
+  const normalized = String(value || '').trim().toLowerCase();
+  return normalized === 'delete' || normalized === 'deleted';
+}
+
 /**
  * Installable On-Edit Trigger:
  * Normalizes edits, stamps Updated At, and pushes completed rows to BACKEND_URL (if set).
+ * Typing DELETE in Custody Status (Col G) removes the entry from both MongoDB and Google Sheets.
  */
 function handleSheetEdit(e) {
   if (!e || !e.range) return;
@@ -211,6 +246,30 @@ function handleSheetEdit(e) {
 
   const rangeValues = sheet.getRange(row, 1, 1, HEADERS.length).getDisplayValues()[0];
   const record = rowArrayToObject(rangeValues, row);
+
+  if (isDeleteStatus(record.status)) {
+    const updatedAtDelete = new Date().toISOString();
+    sheet.getRange(row, 9).setValue(updatedAtDelete);
+
+    if (!BACKEND_URL) {
+      return;
+    }
+
+    if (record._id) {
+      const delRes = UrlFetchApp.fetch(BACKEND_URL.replace(/\/$/, '') + '/api/atm/sheet-delete', {
+        method: 'post',
+        contentType: 'application/json',
+        muteHttpExceptions: true,
+        payload: JSON.stringify({ secret: SHEET_SYNC_SECRET, recordId: record._id })
+      });
+      if (delRes.getResponseCode() >= 200 && delRes.getResponseCode() < 300) {
+        sheet.deleteRow(row);
+      }
+    } else {
+      sheet.deleteRow(row);
+    }
+    return;
+  }
 
   // Auto-uppercase Customer ID & Customer Name, auto-fill Last 4 from Full Account, and stamp Updated At
   const updatedAt = new Date().toISOString();
@@ -243,6 +302,52 @@ function handleSheetEdit(e) {
       sheet.getRange(row, 1, 1, HEADERS.length).setValues([recordToRowValues(result.record)]);
     }
   }
+}
+
+function deleteSelectedRowInBoth() {
+  const ui = SpreadsheetApp.getUi();
+  const sheet = getOrCreateAtmSheet();
+  const activeRange = sheet.getActiveRange();
+  if (!activeRange) return;
+
+  const row = activeRange.getRow();
+  if (row < 2) {
+    ui.alert('Select a data row (row 2 or below) to delete.');
+    return;
+  }
+
+  const recordId = String(sheet.getRange(row, 1).getDisplayValue() || '').trim();
+  const customerId = String(sheet.getRange(row, 3).getDisplayValue() || '').trim();
+  const confirm = ui.alert(
+    'Delete ATM Entry',
+    'Delete row ' + row + (customerId ? ' (' + customerId + ')' : '') + ' from both Google Sheets and MongoDB?',
+    ui.ButtonSet.YES_NO
+  );
+  if (confirm !== ui.Button.YES) return;
+
+  if (recordId && BACKEND_URL) {
+    const delRes = UrlFetchApp.fetch(BACKEND_URL.replace(/\/$/, '') + '/api/atm/sheet-delete', {
+      method: 'post',
+      contentType: 'application/json',
+      muteHttpExceptions: true,
+      payload: JSON.stringify({ secret: SHEET_SYNC_SECRET, recordId: recordId })
+    });
+    if (delRes.getResponseCode() >= 200 && delRes.getResponseCode() < 300) {
+      sheet.deleteRow(row);
+      return;
+    }
+    ui.alert('Could not delete from backend (' + delRes.getResponseCode() + '). Try deleting from the website instead.');
+    return;
+  }
+
+  if (recordId && !BACKEND_URL) {
+    sheet.getRange(row, 7).setValue('DELETE');
+    sheet.getRange(row, 9).setValue(new Date().toISOString());
+    ui.alert('Marked DELETE. It will be removed from both MongoDB and Google Sheets on the next sync.');
+    return;
+  }
+
+  sheet.deleteRow(row);
 }
 
 function pushAllRowsToBackend() {

@@ -37,6 +37,12 @@ function createMockAtmModel(initialDocs = []) {
 
   MockAtmRecord.find = async () => store;
   MockAtmRecord.findById = async (id) => store.find((item) => String(item._id) === String(id)) || null;
+  MockAtmRecord.findByIdAndDelete = async (id) => {
+    const idx = store.findIndex((item) => String(item._id) === String(id));
+    if (idx === -1) return null;
+    const [removed] = store.splice(idx, 1);
+    return removed;
+  };
   MockAtmRecord._store = store;
   return MockAtmRecord;
 }
@@ -155,6 +161,7 @@ test('syncAtmWithGoogleSheet imports new sheet rows, updates newer edits, and pu
       configured: true,
       importedCount: 1,
       updatedCount: 1,
+      deletedCount: 0,
       pushedCount: 1,
       skippedCount: 1
     });
@@ -173,6 +180,77 @@ test('syncAtmWithGoogleSheet imports new sheet rows, updates newer edits, and pu
     assert.equal(postedPayloads[0].bindings[0].rowNumber, 2);
     assert.equal(postedPayloads[1].action, 'bulk_upsert');
     assert.equal(postedPayloads[1].records[0]._id, String(mongoOnlyId));
+  } finally {
+    if (prevUrl === undefined) {
+      delete process.env.GOOGLE_SHEET_WEBHOOK_URL;
+    } else {
+      process.env.GOOGLE_SHEET_WEBHOOK_URL = prevUrl;
+    }
+  }
+});
+
+test('syncAtmWithGoogleSheet deletes records marked DELETE in sheet from MongoDB and removes sheet row', async () => {
+  const prevUrl = process.env.GOOGLE_SHEET_WEBHOOK_URL;
+  process.env.GOOGLE_SHEET_WEBHOOK_URL = 'https://script.google.com/macros/s/test/exec';
+
+  try {
+    const deleteId = new mongoose.Types.ObjectId();
+    const MockModel = createMockAtmModel([
+      {
+        _id: deleteId,
+        trackingId: '35000',
+        customerId: 'BOB999',
+        customerName: 'WRONG ENTRY',
+        accountLast4: '1234',
+        status: 'in_custody'
+      }
+    ]);
+
+    const postedPayloads = [];
+    const mockFetch = async (url, options = {}) => {
+      if ((options.method || 'GET') === 'GET') {
+        return {
+          ok: true,
+          headers: { get: () => 'application/json' },
+          json: async () => ({
+            ok: true,
+            rows: [
+              {
+                rowNumber: 2,
+                _id: String(deleteId),
+                trackingId: '35000',
+                customerId: 'BOB999',
+                customerName: 'WRONG ENTRY',
+                accountLast4: '1234',
+                status: 'DELETE'
+              }
+            ]
+          })
+        };
+      }
+
+      postedPayloads.push(JSON.parse(options.body));
+      return {
+        ok: true,
+        headers: { get: () => 'application/json' },
+        json: async () => ({ ok: true })
+      };
+    };
+
+    const summary = await syncAtmWithGoogleSheet(MockModel, mockFetch);
+
+    assert.deepEqual(summary, {
+      configured: true,
+      importedCount: 0,
+      updatedCount: 0,
+      deletedCount: 1,
+      pushedCount: 0,
+      skippedCount: 0
+    });
+    assert.equal(MockModel._store.length, 0);
+    assert.equal(postedPayloads.length, 1);
+    assert.equal(postedPayloads[0].action, 'delete_rows');
+    assert.equal(postedPayloads[0].rows[0].recordId, String(deleteId));
   } finally {
     if (prevUrl === undefined) {
       delete process.env.GOOGLE_SHEET_WEBHOOK_URL;

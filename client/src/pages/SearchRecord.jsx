@@ -29,6 +29,7 @@ export default function SearchRecord() {
   const [result, setResult] = useState(null);
   const [status, setStatus] = useState({ type: '', message: '' });
   const [collectingId, setCollectingId] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
   const [syncState, setSyncState] = useState({ loading: false, type: '', message: '' });
 
   const isAtmModule = moduleType === ATM_MODULE_TYPE;
@@ -101,16 +102,38 @@ export default function SearchRecord() {
     }
   };
 
+  const handleDeleteAtmRecord = async (recordId) => {
+    setDeletingId(recordId);
+    try {
+      const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5050';
+      await axios.delete(`${API_URL}/api/atm/${recordId}`);
+      setResult((prev) => {
+        if (!prev || prev.type !== 'atm') return prev;
+        return {
+          ...prev,
+          data: prev.data.filter((item) => item._id !== recordId)
+        };
+      });
+    } catch (error) {
+      setStatus({
+        type: 'error',
+        message: error.response?.data?.error || 'Failed to delete ATM record'
+      });
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
   const handleSyncSheet = async () => {
     setSyncState({ loading: true, type: '', message: '' });
     try {
       const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5050';
       const response = await axios.post(`${API_URL}/api/atm/sync-from-sheet`);
-      const { importedCount = 0, updatedCount = 0, pushedCount = 0 } = response.data;
+      const { importedCount = 0, updatedCount = 0, deletedCount = 0, pushedCount = 0 } = response.data;
       setSyncState({
         loading: false,
         type: 'success',
-        message: `Sheet synced: ${importedCount} added from sheet, ${updatedCount} updated from sheet, ${pushedCount} pushed to sheet.`
+        message: `Sheet synced: ${importedCount} added, ${updatedCount} updated, ${deletedCount} deleted, ${pushedCount} pushed to sheet.`
       });
 
       if (result?.type === 'atm') {
@@ -485,6 +508,8 @@ export default function SearchRecord() {
           records={result.data}
           onMarkCollected={handleMarkCollected}
           collectingId={collectingId}
+          onDeleteRecord={handleDeleteAtmRecord}
+          deletingId={deletingId}
         />
       )}
     </div>
