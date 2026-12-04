@@ -187,8 +187,8 @@ export default function SearchRecord() {
         <form onSubmit={handleSearch} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4 items-end">
           <div className={clsx('flex flex-col gap-2', isAtmModule ? 'lg:col-span-3' : 'lg:col-span-4')}>
             <label className="font-semibold text-gray-700 text-sm sm:text-base">Module Type</label>
-            <select 
-              value={moduleType} 
+            <select
+              value={moduleType}
               onChange={handleModuleChange}
               className="clay-input"
             >
@@ -199,7 +199,7 @@ export default function SearchRecord() {
               ))}
             </select>
           </div>
-          
+
           {isAtmModule ? (
             <>
               <div className="flex flex-col gap-2 lg:col-span-3">
@@ -231,9 +231,9 @@ export default function SearchRecord() {
           ) : (
             <div className="flex flex-col gap-2 lg:col-span-6">
               <label className="font-semibold text-gray-700 text-sm sm:text-base">Account Number</label>
-              <input 
-                type="text" 
-                value={accountNumber} 
+              <input
+                type="text"
+                value={accountNumber}
                 onChange={(e) => setAccountNumber(e.target.value)}
                 className="clay-input"
                 placeholder="Enter account number (leave empty for all)"
@@ -241,8 +241,8 @@ export default function SearchRecord() {
             </div>
           )}
 
-          <button 
-            type="submit" 
+          <button
+            type="submit"
             disabled={status.type === 'loading'}
             className="clay-btn clay-btn-blue px-6 py-3 h-[48px] flex items-center justify-center w-full sm:col-span-2 lg:col-span-2"
           >
@@ -252,20 +252,20 @@ export default function SearchRecord() {
 
         <div className="mt-5 sm:mt-6 flex justify-center">
           <div className="w-full sm:w-auto flex flex-wrap sm:inline-flex items-center justify-center gap-3 sm:gap-6 px-4 sm:px-6 py-3 bg-gray-50/80 rounded-2xl border border-gray-100 shadow-sm text-center">
-             <div>
-               <div className="font-mono text-sm sm:text-base font-bold text-gray-600 tracking-widest">[ 1 2 3 4 ]</div>
-               <div className="text-[10px] sm:text-[11px] font-medium uppercase tracking-wider text-gray-400 mt-1">Branch Code</div>
-             </div>
-             <div className="hidden sm:block text-gray-300 font-light text-lg">|</div>
-             <div>
-               <div className="font-mono text-sm sm:text-base font-bold text-gray-600 tracking-widest">[ 5 6 ]</div>
-               <div className="text-[10px] sm:text-[11px] font-medium uppercase tracking-wider text-gray-400 mt-1">Product Code</div>
-             </div>
-             <div className="hidden sm:block text-gray-300 font-light text-lg">|</div>
-             <div>
-               <div className="font-mono text-sm sm:text-base font-bold text-gray-600 tracking-widest">[ 7 7 6 5 4 3 2 1 ]</div>
-               <div className="text-[10px] sm:text-[11px] font-medium uppercase tracking-wider text-gray-400 mt-1">Your Unique Account Number</div>
-             </div>
+            <div>
+              <div className="font-mono text-sm sm:text-base font-bold text-gray-600 tracking-widest">[ 1 2 3 4 ]</div>
+              <div className="text-[10px] sm:text-[11px] font-medium uppercase tracking-wider text-gray-400 mt-1">Branch Code</div>
+            </div>
+            <div className="hidden sm:block text-gray-300 font-light text-lg">|</div>
+            <div>
+              <div className="font-mono text-sm sm:text-base font-bold text-gray-600 tracking-widest">[ 5 6 ]</div>
+              <div className="text-[10px] sm:text-[11px] font-medium uppercase tracking-wider text-gray-400 mt-1">Product Code</div>
+            </div>
+            <div className="hidden sm:block text-gray-300 font-light text-lg">|</div>
+            <div>
+              <div className="font-mono text-sm sm:text-base font-bold text-gray-600 tracking-widest">[ 7 7 6 5 4 3 2 1 ]</div>
+              <div className="text-[10px] sm:text-[11px] font-medium uppercase tracking-wider text-gray-400 mt-1">Your Unique Account Number</div>
+            </div>
           </div>
         </div>
 
@@ -280,13 +280,13 @@ export default function SearchRecord() {
         const exactResult = result.data;
         return (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8 animate-in fade-in zoom-in duration-500">
-            
+
             {/* Details Card */}
             <div className="clay-card p-5 sm:p-8 flex flex-col justify-center">
               <h3 className="text-lg sm:text-xl font-bold text-gray-800 border-b pb-4 mb-4 flex items-center gap-2">
                 <MapPin className="text-[var(--bob-orange)]" /> Record Index Details
               </h3>
-              
+
               <div className="space-y-3 sm:space-y-4 text-base sm:text-lg">
                 <div className="flex justify-between items-center p-3 rounded-xl bg-white/40">
                   <span className="text-gray-500 font-medium">Module</span>
@@ -325,75 +325,75 @@ export default function SearchRecord() {
             {/* Rack Visualizer */}
             <div className="clay-card p-5 sm:p-8 bg-[#e6ecf2] flex flex-col items-center">
               <h3 className="text-lg font-bold text-gray-700 mb-6 text-center">Visual Position</h3>
-              
+
               <div className="pl-8 sm:pl-0 w-full flex justify-center">
                 <div className="relative bg-gray-800 rounded-lg p-2 w-full max-w-[240px] shadow-2xl border-4 border-gray-700 mt-4">
-                {/* Rack Label */}
-                <div className="absolute -top-6 left-1/2 -translate-x-1/2 bg-gray-800 text-white text-xs font-bold px-3 py-1 rounded-t-lg whitespace-nowrap">
-                  RACK: {exactResult.rackId}
-                </div>
+                  {/* Rack Label */}
+                  <div className="absolute -top-6 left-1/2 -translate-x-1/2 bg-gray-800 text-white text-xs font-bold px-3 py-1 rounded-t-lg whitespace-nowrap">
+                    RACK: {exactResult.rackId}
+                  </div>
 
-                {/* Generate 5 shelves visually from top to bottom (Top is 0) */}
-                {(() => {
-                  const startShelf = Math.max(0, exactResult.shelfId > 3 ? exactResult.shelfId - 2 : 0);
-                  const shelves = Array.from({length: 5}, (_, i) => startShelf + i);
-                  
-                  return shelves.map((shelfIndex) => {
-                    const isTargetSlab = shelfIndex === exactResult.shelfId;
-                    
-                    return (
-                      <div key={shelfIndex} className="relative mb-6 last:mb-0">
-                        {/* Slab Base */}
-                        <div className={clsx(
-                          "h-3 w-full rounded-sm shadow-md mt-12",
-                          isTargetSlab ? "bg-[var(--bob-orange)]" : "bg-gray-400"
-                        )}></div>
-                        
-                        {/* File Visualization on Slab */}
-                        {isTargetSlab && (
-                          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex flex-col items-center justify-end h-12 w-full">
-                            
-                            {/* Rear Position Indicator */}
-                            <div className={clsx(
-                              "absolute w-16 h-10 rounded-t-sm border-2 border-dashed transition-all",
-                              exactResult.position === 'rear' ? "bg-blue-200 border-blue-500 z-10 bottom-2" : "bg-transparent border-gray-400 opacity-30 bottom-2"
-                            )}>
-                              {exactResult.position === 'rear' && <div className="text-[10px] text-center mt-1 font-bold text-blue-800">REAR</div>}
+                  {/* Generate 5 shelves visually from top to bottom (Top is 0) */}
+                  {(() => {
+                    const startShelf = Math.max(0, exactResult.shelfId > 3 ? exactResult.shelfId - 2 : 0);
+                    const shelves = Array.from({ length: 5 }, (_, i) => startShelf + i);
+
+                    return shelves.map((shelfIndex) => {
+                      const isTargetSlab = shelfIndex === exactResult.shelfId;
+
+                      return (
+                        <div key={shelfIndex} className="relative mb-6 last:mb-0">
+                          {/* Slab Base */}
+                          <div className={clsx(
+                            "h-3 w-full rounded-sm shadow-md mt-12",
+                            isTargetSlab ? "bg-[var(--bob-orange)]" : "bg-gray-400"
+                          )}></div>
+
+                          {/* File Visualization on Slab */}
+                          {isTargetSlab && (
+                            <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex flex-col items-center justify-end h-12 w-full">
+
+                              {/* Rear Position Indicator */}
+                              <div className={clsx(
+                                "absolute w-16 h-10 rounded-t-sm border-2 border-dashed transition-all",
+                                exactResult.position === 'rear' ? "bg-blue-200 border-blue-500 z-10 bottom-2" : "bg-transparent border-gray-400 opacity-30 bottom-2"
+                              )}>
+                                {exactResult.position === 'rear' && <div className="text-[10px] text-center mt-1 font-bold text-blue-800">REAR</div>}
+                              </div>
+
+                              {/* Front Position Indicator */}
+                              <div className={clsx(
+                                "absolute w-20 h-8 rounded-t-sm border-2 transition-all",
+                                exactResult.position === 'front' ? "bg-orange-200 border-orange-500 shadow-lg z-20 bottom-0" : "bg-transparent border-dashed border-gray-400 opacity-30 bottom-0 z-20"
+                              )}>
+                                {exactResult.position === 'front' && <div className="text-[10px] text-center mt-1 font-bold text-orange-800">FRONT</div>}
+                              </div>
                             </div>
+                          )}
 
-                            {/* Front Position Indicator */}
-                            <div className={clsx(
-                              "absolute w-20 h-8 rounded-t-sm border-2 transition-all",
-                              exactResult.position === 'front' ? "bg-orange-200 border-orange-500 shadow-lg z-20 bottom-0" : "bg-transparent border-dashed border-gray-400 opacity-30 bottom-0 z-20"
-                            )}>
-                              {exactResult.position === 'front' && <div className="text-[10px] text-center mt-1 font-bold text-orange-800">FRONT</div>}
+                          {/* Empty files for non-target slabs for visual context */}
+                          {!isTargetSlab && (
+                            <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex space-x-1">
+                              <div className="w-2 h-8 bg-gray-500/50 rounded-sm"></div>
+                              <div className="w-2 h-8 bg-gray-500/50 rounded-sm"></div>
+                              <div className="w-2 h-8 bg-gray-500/50 rounded-sm translate-y-1 rotate-12"></div>
                             </div>
-                          </div>
-                        )}
+                          )}
 
-                        {/* Empty files for non-target slabs for visual context */}
-                        {!isTargetSlab && (
-                          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex space-x-1">
-                            <div className="w-2 h-8 bg-gray-500/50 rounded-sm"></div>
-                            <div className="w-2 h-8 bg-gray-500/50 rounded-sm"></div>
-                            <div className="w-2 h-8 bg-gray-500/50 rounded-sm translate-y-1 rotate-12"></div>
+                          {/* Shelf Number Label */}
+                          <div className={clsx(
+                            "absolute -left-8 bottom-4 text-xs font-bold px-2 py-1 rounded shadow-sm whitespace-nowrap",
+                            isTargetSlab ? "text-[var(--bob-orange)] bg-orange-100" : "text-gray-500 bg-gray-200"
+                          )}>
+                            SHELF: {shelfIndex}
                           </div>
-                        )}
-
-                        {/* Shelf Number Label */}
-                        <div className={clsx(
-                          "absolute -left-8 bottom-4 text-xs font-bold px-2 py-1 rounded shadow-sm whitespace-nowrap",
-                          isTargetSlab ? "text-[var(--bob-orange)] bg-orange-100" : "text-gray-500 bg-gray-200"
-                        )}>
-                          SHELF: {shelfIndex}
                         </div>
-                      </div>
-                    );
-                  });
-                })()}
+                      );
+                    });
+                  })()}
                 </div>
               </div>
-              
+
               <p className="text-sm text-gray-500 mt-6 text-center">
                 Navigate to Rack {exactResult.rackId}, locate Shelf {exactResult.shelfId}, and look in the {exactResult.position} row.
               </p>
