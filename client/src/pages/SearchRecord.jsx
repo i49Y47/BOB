@@ -4,7 +4,7 @@ import axios from 'axios';
 import { Search, Loader2, MapPin, RefreshCw } from 'lucide-react';
 import clsx from 'clsx';
 import AtmSearchResults from '../components/AtmSearchResults';
-import { ATM_MODULE_TYPE, MODULE_OPTIONS } from '../constants/modules';
+import { ATM_MODULE_TYPE, DEFAULT_MODULE_TYPE, MODULE_OPTIONS } from '../constants/modules';
 
 const ATM_SEARCH_PLACEHOLDERS = {
   all: 'Customer ID, Name, Last 4, or Tracking ID (empty for all)',
@@ -18,7 +18,7 @@ export default function SearchRecord() {
   const [searchParams] = useSearchParams();
   const initialModule = MODULE_OPTIONS.some(opt => opt.value === searchParams.get('module'))
     ? searchParams.get('module')
-    : 'BC Module';
+    : DEFAULT_MODULE_TYPE;
 
   const [accountNumber, setAccountNumber] = useState(
     initialModule === 'BC Module' ? '071881000' : initialModule === 'Personal Loan' ? '0718060000' : ''

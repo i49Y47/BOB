@@ -4,7 +4,7 @@ import axios from 'axios';
 import { Save, AlertCircle } from 'lucide-react';
 import AtmEntryFields from '../components/AtmEntryFields';
 import AtmDuplicateModal from '../components/AtmDuplicateModal';
-import { ATM_MODULE_TYPE, MODULE_OPTIONS } from '../constants/modules';
+import { ATM_MODULE_TYPE, DEFAULT_MODULE_TYPE, MODULE_OPTIONS } from '../constants/modules';
 import { expandAccountInput } from '../utils/accountFormat';
 
 const INITIAL_ATM_DATA = {
@@ -19,7 +19,7 @@ export default function AddRecord() {
   const [searchParams] = useSearchParams();
   const initialModule = MODULE_OPTIONS.some(opt => opt.value === searchParams.get('module'))
     ? searchParams.get('module')
-    : 'BC Module';
+    : DEFAULT_MODULE_TYPE;
 
   const [formData, setFormData] = useState({
     moduleType: initialModule,
