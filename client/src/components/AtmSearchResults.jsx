@@ -1,5 +1,14 @@
 import { useState } from 'react';
-import { CreditCard, CheckCircle2, UserCheck, Loader2, ArrowUpDown, Trash2 } from 'lucide-react';
+import {
+  CreditCard,
+  CheckCircle2,
+  UserCheck,
+  Loader2,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
+  Trash2
+} from 'lucide-react';
 import clsx from 'clsx';
 
 function formatCollectedDate(value) {
@@ -15,16 +24,77 @@ function formatCollectedDate(value) {
   });
 }
 
-function compareTrackingNumeric(a, b, direction = 'asc') {
-  const rawA = String(a?.trackingId ?? '').trim();
-  const rawB = String(b?.trackingId ?? '').trim();
-  if (!rawA && !rawB) return 0;
-  if (!rawA) return 1;
-  if (!rawB) return -1;
+function compareEmptyLast(valA, valB, compareFn, direction) {
+  if (!valA && !valB) return 0;
+  if (!valA) return 1;
+  if (!valB) return -1;
+  const result = compareFn(valA, valB);
+  return direction === 'asc' ? result : -result;
+}
 
-  const diff = direction === 'asc' ? Number(rawA) - Number(rawB) : Number(rawB) - Number(rawA);
-  if (diff !== 0) return diff;
-  return String(a?.productCode ?? '').localeCompare(String(b?.productCode ?? ''));
+function compareAtmRecords(a, b, sortConfig) {
+  const { field, direction } = sortConfig;
+  if (!field || !direction) return 0;
+
+  if (field === 'trackingId') {
+    const valA = String(a?.trackingId ?? '').trim();
+    const valB = String(b?.trackingId ?? '').trim();
+    return compareEmptyLast(valA, valB, (x, y) => Number(x) - Number(y), direction);
+  }
+
+  if (field === 'customerId') {
+    const valA = String(a?.customerId ?? '').trim();
+    const valB = String(b?.customerId ?? '').trim();
+    return compareEmptyLast(
+      valA,
+      valB,
+      (x, y) => x.localeCompare(y, undefined, { numeric: true, sensitivity: 'base' }),
+      direction
+    );
+  }
+
+  if (field === 'accountNumber') {
+    const valA = String(a?.fullAccountNumber || a?.accountLast4 || '').trim();
+    const valB = String(b?.fullAccountNumber || b?.accountLast4 || '').trim();
+    return compareEmptyLast(
+      valA,
+      valB,
+      (x, y) => x.localeCompare(y, undefined, { numeric: true }),
+      direction
+    );
+  }
+
+  return 0;
+}
+
+function SortIndicator({ active, direction }) {
+  if (!active || !direction) {
+    return <ArrowUpDown size={14} className="text-gray-400 shrink-0" />;
+  }
+  if (direction === 'asc') {
+    return <ArrowUp size={14} className="text-[var(--bob-blue)] shrink-0" />;
+  }
+  return <ArrowDown size={14} className="text-[var(--bob-orange)] shrink-0" />;
+}
+
+function SortableColumnHeader({ field, label, sortConfig, onToggle }) {
+  const isActive = sortConfig.field === field;
+  return (
+    <th className="p-3.5 border-b">
+      <button
+        type="button"
+        onClick={() => onToggle(field)}
+        title="Click to cycle sort: Ascending, Descending, No sorting"
+        className={clsx(
+          'inline-flex items-center gap-1.5 font-bold cursor-pointer hover:text-[var(--bob-blue)] transition-colors',
+          isActive && 'text-[var(--bob-blue)]'
+        )}
+      >
+        <span>{label}</span>
+        <SortIndicator active={isActive} direction={sortConfig.direction} />
+      </button>
+    </th>
+  );
 }
 
 function AccountNumberDisplay({ item }) {
@@ -160,6 +230,12 @@ function AtmRowActions({
   );
 }
 
+const SORTABLE_COLUMNS = [
+  { key: 'trackingId', label: 'Tracking ID' },
+  { key: 'customerId', label: 'Customer ID' },
+  { key: 'accountNumber', label: 'Account Number' }
+];
+
 export default function AtmSearchResults({
   records,
   onMarkCollected,
@@ -168,8 +244,20 @@ export default function AtmSearchResults({
   deletingId
 }) {
   const [custodyFilter, setCustodyFilter] = useState('all');
-  const [sortBy, setSortBy] = useState('tracking_asc');
+  const [sortConfig, setSortConfig] = useState({ field: null, direction: null });
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+
+  const handleToggleSort = (field) => {
+    setSortConfig((prev) => {
+      if (prev.field !== field) {
+        return { field, direction: 'asc' };
+      }
+      if (prev.direction === 'asc') {
+        return { field, direction: 'desc' };
+      }
+      return { field: null, direction: null };
+    });
+  };
 
   const inCustodyCount = records.filter((item) => item.status !== 'collected').length;
   const collectedCount = records.length - inCustodyCount;
@@ -181,11 +269,10 @@ export default function AtmSearchResults({
     return true;
   });
 
-  const sortedRecords = [...filteredRecords].sort((a, b) => {
-    if (sortBy === 'tracking_asc') return compareTrackingNumeric(a, b, 'asc');
-    if (sortBy === 'tracking_desc') return compareTrackingNumeric(a, b, 'desc');
-    return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
-  });
+  const sortedRecords =
+    sortConfig.field && sortConfig.direction
+      ? [...filteredRecords].sort((a, b) => compareAtmRecords(a, b, sortConfig))
+      : filteredRecords;
 
   return (
     <div className="clay-card p-4 sm:p-6 lg:p-8 animate-in fade-in zoom-in duration-500 mt-6 sm:mt-8">
@@ -232,21 +319,31 @@ export default function AtmSearchResults({
           >
             Collected ({collectedCount})
           </button>
-
-          <div className="flex items-center gap-1.5 sm:ml-1 w-full sm:w-auto mt-1 sm:mt-0">
-            <ArrowUpDown size={14} className="text-gray-500 shrink-0" />
-            <select
-              aria-label="Sort ATM results"
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
-              className="text-xs font-semibold bg-gray-100 text-gray-700 rounded-full px-3 py-1.5 border border-gray-200 focus:outline-none cursor-pointer w-full sm:w-auto"
-            >
-              <option value="tracking_asc">Tracking ID (Low &rarr; High)</option>
-              <option value="tracking_desc">Tracking ID (High &rarr; Low)</option>
-              <option value="newest">Newest First</option>
-            </select>
-          </div>
         </div>
+      </div>
+
+      {/* Mobile & Tablet Sort Controls (tap title to cycle: No sort -> Asc -> Desc -> No sort) */}
+      <div className="lg:hidden flex flex-wrap items-center gap-2 mb-4">
+        <span className="text-xs font-semibold text-gray-500">Sort:</span>
+        {SORTABLE_COLUMNS.map(({ key, label }) => {
+          const isActive = sortConfig.field === key;
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={() => handleToggleSort(key)}
+              className={clsx(
+                'text-xs font-semibold px-3 py-1.5 rounded-full inline-flex items-center gap-1.5 border transition-colors cursor-pointer',
+                isActive
+                  ? 'bg-blue-50 border-blue-200 text-[var(--bob-blue)]'
+                  : 'bg-gray-100 border-gray-200 text-gray-600 hover:bg-gray-200'
+              )}
+            >
+              <span>{label}</span>
+              <SortIndicator active={isActive} direction={sortConfig.direction} />
+            </button>
+          );
+        })}
       </div>
 
       {/* Desktop Table View (single row per record across full container width) */}
@@ -254,10 +351,25 @@ export default function AtmSearchResults({
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="bg-gray-100 text-gray-700 text-sm">
-              <th className="p-3.5 border-b">Tracking ID</th>
-              <th className="p-3.5 border-b">Customer ID</th>
+              <SortableColumnHeader
+                field="trackingId"
+                label="Tracking ID"
+                sortConfig={sortConfig}
+                onToggle={handleToggleSort}
+              />
+              <SortableColumnHeader
+                field="customerId"
+                label="Customer ID"
+                sortConfig={sortConfig}
+                onToggle={handleToggleSort}
+              />
               <th className="p-3.5 border-b">Customer Name</th>
-              <th className="p-3.5 border-b">Account Number</th>
+              <SortableColumnHeader
+                field="accountNumber"
+                label="Account Number"
+                sortConfig={sortConfig}
+                onToggle={handleToggleSort}
+              />
               <th className="p-3.5 border-b">Last 4 Digits</th>
               <th className="p-3.5 border-b">Custody Status</th>
               <th className="p-3.5 border-b text-right">Action</th>
