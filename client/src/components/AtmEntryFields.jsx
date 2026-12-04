@@ -1,3 +1,5 @@
+import { expandAccountInput, sanitizeAccountInput } from '../utils/accountFormat';
+
 export default function AtmEntryFields({ atmData, onChange }) {
   const handleCustomerIdChange = (e) => {
     const normalized = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -9,14 +11,26 @@ export default function AtmEntryFields({ atmData, onChange }) {
   };
 
   const handleFullAccountChange = (e) => {
-    const digitsOnly = e.target.value.replace(/\D/g, '').slice(0, 14);
-    const updated = { ...atmData, fullAccountNumber: digitsOnly };
+    const cleaned = sanitizeAccountInput(e.target.value);
+    const updated = { ...atmData, fullAccountNumber: cleaned };
+    const expanded = expandAccountInput(cleaned);
 
-    if (digitsOnly.length === 14) {
-      updated.accountLast4 = digitsOnly.slice(-4);
+    if (expanded) {
+      updated.accountLast4 = expanded.slice(-4);
     }
 
     onChange(updated);
+  };
+
+  const handleFullAccountBlur = () => {
+    const expanded = expandAccountInput(atmData.fullAccountNumber);
+    if (expanded && expanded !== atmData.fullAccountNumber) {
+      onChange({
+        ...atmData,
+        fullAccountNumber: expanded,
+        accountLast4: expanded.slice(-4)
+      });
+    }
   };
 
   const handleLast4Change = (e) => {
@@ -29,7 +43,10 @@ export default function AtmEntryFields({ atmData, onChange }) {
     onChange({ ...atmData, trackingId: digitsOnly });
   };
 
-  const isFullAccountComplete = atmData.fullAccountNumber.length === 14;
+  const expandedAccount = expandAccountInput(atmData.fullAccountNumber);
+  const isFullAccountComplete = Boolean(expandedAccount);
+  const isShorthandPreview =
+    Boolean(expandedAccount) && atmData.fullAccountNumber.includes('/');
 
   return (
     <>
@@ -72,21 +89,28 @@ export default function AtmEntryFields({ atmData, onChange }) {
 
       <div className="flex flex-col gap-2">
         <label htmlFor="atm-full-account" className="font-semibold text-gray-700">
-          Full Account Number (14 Digits)
+          Full Account Number (14 Digits or PP/XXXX)
         </label>
         <input
           id="atm-full-account"
           type="text"
-          inputMode="numeric"
+          inputMode="text"
           name="fullAccountNumber"
           maxLength={14}
           value={atmData.fullAccountNumber}
           onChange={handleFullAccountChange}
+          onBlur={handleFullAccountBlur}
           className="clay-input font-mono tracking-wider"
-          placeholder="e.g. 07188100006420 (optional)"
+          placeholder="e.g. 81/565 or 07188100006420"
         />
         <span className="text-xs text-gray-500">
-          {atmData.fullAccountNumber.length}/14 digits &mdash; optional if saving last 4 digits only
+          {isShorthandPreview ? (
+            <>
+              Full A/C: <strong className="font-mono text-[var(--bob-blue)]">{expandedAccount}</strong> (auto-converts on leave/save)
+            </>
+          ) : (
+            <>{atmData.fullAccountNumber.length}/14 &mdash; type 14 digits or PP/XXXX (e.g. 81/565)</>
+          )}
         </span>
       </div>
 
@@ -110,7 +134,7 @@ export default function AtmEntryFields({ atmData, onChange }) {
         <span className="text-xs text-gray-500">
           {isFullAccountComplete
             ? 'Auto-filled from 14-digit account number (both saved)'
-            : 'Required if 14-digit account number is not provided'}
+            : 'Required if full account number is not provided'}
         </span>
       </div>
 

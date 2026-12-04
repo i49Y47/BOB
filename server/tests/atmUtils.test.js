@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
+  expandAccountShorthand,
   normalizeAndValidateAtmPayload,
   buildAtmSearchQuery,
   compareAtmByTrackingId
@@ -154,4 +155,24 @@ test('compareAtmByTrackingId sorts numerically by trackingId and groups by produ
     { trackingId: '35000', productCode: '81' },
     { trackingId: '', productCode: '81' }
   ]);
+});
+
+test('expandAccountShorthand converts PP/XXXX patterns to 14-digit 0718 accounts', () => {
+  assert.equal(expandAccountShorthand('81/565'), '07188100000565');
+  assert.equal(expandAccountShorthand('01/6785'), '07180100006785');
+  assert.equal(expandAccountShorthand('81/874'), '07188100000874');
+  assert.equal(expandAccountShorthand('07188100006420'), '07188100006420');
+  assert.equal(expandAccountShorthand(''), '');
+  assert.equal(expandAccountShorthand('81/'), null);
+
+  const normalized = normalizeAndValidateAtmPayload({
+    customerId: 'bob12',
+    customerName: 'Test User',
+    fullAccountNumber: '81/565',
+    trackingId: '35000'
+  });
+  assert.equal(normalized.valid, true);
+  assert.equal(normalized.data.fullAccountNumber, '07188100000565');
+  assert.equal(normalized.data.accountLast4, '0565');
+  assert.equal(normalized.data.productCode, '81');
 });

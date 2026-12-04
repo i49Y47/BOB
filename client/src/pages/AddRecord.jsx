@@ -5,6 +5,7 @@ import { Save, AlertCircle } from 'lucide-react';
 import AtmEntryFields from '../components/AtmEntryFields';
 import AtmDuplicateModal from '../components/AtmDuplicateModal';
 import { ATM_MODULE_TYPE, MODULE_OPTIONS } from '../constants/modules';
+import { expandAccountInput } from '../utils/accountFormat';
 
 const INITIAL_ATM_DATA = {
   customerId: '',
@@ -65,7 +66,8 @@ export default function AddRecord() {
   const handleAtmSubmit = async () => {
     const customerId = atmData.customerId.trim().toUpperCase();
     const customerName = atmData.customerName.trim().toUpperCase();
-    const fullAccountNumber = atmData.fullAccountNumber.trim();
+    const rawFullAccountNumber = atmData.fullAccountNumber.trim();
+    const expandedFullAccount = expandAccountInput(rawFullAccountNumber);
     const accountLast4 = atmData.accountLast4.trim();
     const trackingId = atmData.trackingId.trim();
 
@@ -79,11 +81,15 @@ export default function AddRecord() {
       return;
     }
 
-    if (fullAccountNumber && !/^\d{14}$/.test(fullAccountNumber)) {
-      setStatus({ type: 'error', message: 'Full account number must be exactly 14 digits.' });
+    if (expandedFullAccount === null) {
+      setStatus({
+        type: 'error',
+        message: 'Full account number must be 14 digits or PP/XXXX shorthand (e.g. 81/565).'
+      });
       return;
     }
 
+    const fullAccountNumber = expandedFullAccount;
     const effectiveLast4 = fullAccountNumber ? fullAccountNumber.slice(-4) : accountLast4;
     if (!/^\d{4}$/.test(effectiveLast4)) {
       setStatus({ type: 'error', message: 'Enter either the last 4 digits or a 14-digit full account number.' });

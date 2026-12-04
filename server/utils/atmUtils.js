@@ -1,3 +1,24 @@
+const DEFAULT_SOL_ID = '0718';
+
+/**
+ * Expands a 14-digit account number or PP/XXXX shorthand into 14 digits.
+ * Returns '' for empty input, 14-digit string when valid, or null when invalid.
+ */
+function expandAccountShorthand(rawValue) {
+  const trimmed = String(rawValue ?? '').trim();
+  if (!trimmed) {
+    return '';
+  }
+  if (/^\d{14}$/.test(trimmed)) {
+    return trimmed;
+  }
+  const match = /^(\d{1,2})\/(\d{1,8})$/.exec(trimmed);
+  if (!match) {
+    return null;
+  }
+  return `${DEFAULT_SOL_ID}${match[1].padStart(2, '0')}${match[2].padStart(8, '0')}`;
+}
+
 /**
  * Escapes special regular expression characters in user-provided search text.
  */
@@ -12,7 +33,8 @@ function escapeRegex(value) {
 function normalizeAndValidateAtmPayload(body = {}) {
   const customerId = String(body.customerId ?? '').trim().toUpperCase();
   const customerName = String(body.customerName ?? '').trim().toUpperCase();
-  const fullAccountNumber = String(body.fullAccountNumber ?? '').trim();
+  const rawFullAccount = String(body.fullAccountNumber ?? '').trim();
+  const expandedFullAccount = expandAccountShorthand(rawFullAccount);
   let accountLast4 = String(body.accountLast4 ?? '').trim();
   let productCode = String(body.productCode ?? '').trim();
   const trackingId = String(body.trackingId ?? '').trim();
@@ -31,12 +53,14 @@ function normalizeAndValidateAtmPayload(body = {}) {
     };
   }
 
-  if (fullAccountNumber && !/^\d{14}$/.test(fullAccountNumber)) {
+  if (expandedFullAccount === null) {
     return {
       valid: false,
-      error: 'Full account number must be exactly 14 digits.'
+      error: 'Full account number must be 14 digits or PP/XXXX shorthand (e.g. 81/565).'
     };
   }
+
+  const fullAccountNumber = expandedFullAccount;
 
   if (fullAccountNumber) {
     const derivedLast4 = fullAccountNumber.slice(-4);
@@ -154,6 +178,7 @@ function compareAtmByTrackingId(a, b) {
 }
 
 module.exports = {
+  expandAccountShorthand,
   escapeRegex,
   normalizeAndValidateAtmPayload,
   buildAtmSearchQuery,
