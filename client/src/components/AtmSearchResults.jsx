@@ -259,6 +259,7 @@ export default function AtmSearchResults({
               <th className="p-3.5 border-b">Customer Name</th>
               <th className="p-3.5 border-b">Account Number</th>
               <th className="p-3.5 border-b">Last 4 Digits</th>
+              <th className="p-3.5 border-b">Mobile</th>
               <th className="p-3.5 border-b">Custody Status</th>
               <th className="p-3.5 border-b text-right">Action</th>
             </tr>
@@ -294,6 +295,9 @@ export default function AtmSearchResults({
                     <AccountNumberDisplay item={item} />
                   </td>
                   <td className="p-3.5 font-mono font-bold text-[var(--bob-orange)]">{item.accountLast4}</td>
+                  <td className="p-3.5 font-mono text-gray-700 whitespace-nowrap">
+                    {item.mobileNumber || <span className="text-gray-400">-</span>}
+                  </td>
                   <td className="p-3.5">
                     <CustodyBadge isCollected={isCollected} collectedAt={item.collectedAt} />
                   </td>
@@ -318,7 +322,7 @@ export default function AtmSearchResults({
             })}
             {sortedRecords.length === 0 && (
               <tr>
-                <td colSpan="7" className="p-6 text-center text-gray-500">
+                <td colSpan="8" className="p-6 text-center text-gray-500">
                   No matching ATM records found.
                 </td>
               </tr>
@@ -356,8 +360,8 @@ export default function AtmSearchResults({
                 <CustodyBadge isCollected={isCollected} collectedAt={item.collectedAt} />
               </div>
 
-              {/* Row 2: Customer Name & Account Details */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+              {/* Row 2: Customer Name, Account & Mobile Details */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
                 <div>
                   <div className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">
                     Customer Name
@@ -370,6 +374,14 @@ export default function AtmSearchResults({
                   </div>
                   <div className="font-mono text-gray-700 mt-0.5 break-all">
                     <AccountNumberDisplay item={item} />
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+                    Mobile Number
+                  </div>
+                  <div className="font-mono text-gray-700 mt-0.5">
+                    {item.mobileNumber || <span className="text-gray-400">-</span>}
                   </div>
                 </div>
               </div>

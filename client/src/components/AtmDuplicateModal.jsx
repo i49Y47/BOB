@@ -72,6 +72,12 @@ export default function AtmDuplicateModal({
                     <span className="text-gray-500">Account No.</span>
                     <span className="font-mono text-gray-700">{formatAccountDisplay(item)}</span>
                   </div>
+                  {item.mobileNumber && (
+                    <div className="flex justify-between items-center gap-2">
+                      <span className="text-gray-500">Mobile</span>
+                      <span className="font-mono text-gray-700">{item.mobileNumber}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between items-center gap-2">
                     <span className="text-gray-500">Status</span>
                     <span
@@ -119,6 +125,12 @@ export default function AtmDuplicateModal({
                 <span className="text-gray-500">Account No.</span>
                 <span className="font-mono text-gray-700">{formatAccountDisplay(newData)}</span>
               </div>
+              {newData.mobileNumber && (
+                <div className="flex justify-between items-center gap-2">
+                  <span className="text-gray-500">Mobile</span>
+                  <span className="font-mono text-gray-700">{newData.mobileNumber}</span>
+                </div>
+              )}
             </div>
           </div>
         </div>

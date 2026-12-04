@@ -43,6 +43,14 @@ export default function AtmEntryFields({ atmData, onChange }) {
     onChange({ ...atmData, trackingId: digitsOnly });
   };
 
+  const handleMobileChange = (e) => {
+    let digits = e.target.value.replace(/\D/g, '');
+    if (digits.length > 10 && digits.startsWith('91')) {
+      digits = digits.slice(2);
+    }
+    onChange({ ...atmData, mobileNumber: digits.slice(0, 10) });
+  };
+
   const expandedAccount = expandAccountInput(atmData.fullAccountNumber);
   const isFullAccountComplete = Boolean(expandedAccount);
   const isShorthandPreview =
@@ -155,6 +163,31 @@ export default function AtmEntryFields({ atmData, onChange }) {
         />
         <span className="text-xs text-gray-500">
           Locker/storage ID used to sort and locate the ATM card (can be shared across product codes)
+        </span>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <label htmlFor="atm-mobile-number" className="font-semibold text-gray-700">
+          Mobile Number (Optional)
+        </label>
+        <div className="clay-input flex items-center gap-2 !py-0">
+          <span className="font-mono font-bold text-[var(--bob-blue)] border-r border-gray-300 pr-2.5 py-3 select-none shrink-0">
+            +91
+          </span>
+          <input
+            id="atm-mobile-number"
+            type="tel"
+            inputMode="numeric"
+            name="mobileNumber"
+            maxLength={10}
+            value={atmData.mobileNumber}
+            onChange={handleMobileChange}
+            className="w-full bg-transparent py-3 font-mono tracking-wider text-[#333] focus:outline-none"
+            placeholder="e.g. 9876543210"
+          />
+        </div>
+        <span className="text-xs text-gray-500">
+          Optional 10-digit mobile number (saved with +91 prefix)
         </span>
       </div>
     </>

@@ -20,6 +20,30 @@ function expandAccountShorthand(rawValue) {
 }
 
 /**
+ * Normalizes an optional mobile number with +91 prefix.
+ * Returns '' when empty, '+91XXXXXXXXXX' when valid, or null when invalid.
+ */
+function normalizeMobileNumber(rawValue) {
+  const trimmed = String(rawValue ?? '').trim();
+  if (!trimmed || trimmed === '+91') {
+    return '';
+  }
+
+  const compact = trimmed.replace(/[\s()-]/g, '');
+  if (/^\+91\d{10}$/.test(compact)) {
+    return compact;
+  }
+  if (/^91\d{10}$/.test(compact)) {
+    return `+${compact}`;
+  }
+  if (/^\d{10}$/.test(compact)) {
+    return `+91${compact}`;
+  }
+
+  return null;
+}
+
+/**
  * Escapes special regular expression characters in user-provided search text.
  */
 function escapeRegex(value) {
@@ -38,6 +62,7 @@ function normalizeAndValidateAtmPayload(body = {}) {
   let accountLast4 = String(body.accountLast4 ?? '').trim();
   let productCode = String(body.productCode ?? '').trim();
   const trackingId = String(body.trackingId ?? '').trim();
+  const mobileNumber = normalizeMobileNumber(body.mobileNumber);
 
   if (!customerId || !/^[A-Z0-9]+$/.test(customerId)) {
     return {
@@ -102,6 +127,13 @@ function normalizeAndValidateAtmPayload(body = {}) {
     };
   }
 
+  if (mobileNumber === null) {
+    return {
+      valid: false,
+      error: 'Mobile number must be 10 digits with +91 prefix (e.g. +919876543210).'
+    };
+  }
+
   return {
     valid: true,
     data: {
@@ -110,7 +142,8 @@ function normalizeAndValidateAtmPayload(body = {}) {
       accountLast4,
       fullAccountNumber,
       productCode,
-      trackingId
+      trackingId,
+      mobileNumber
     }
   };
 }
@@ -155,7 +188,8 @@ function buildAtmSearchQuery({ q = '', searchBy = 'all' } = {}) {
       { customerName: { $regex: escaped, $options: 'i' } },
       { accountLast4: { $regex: escaped } },
       { fullAccountNumber: { $regex: escaped } },
-      { trackingId: { $regex: escaped } }
+      { trackingId: { $regex: escaped } },
+      { mobileNumber: { $regex: escaped } }
     ]
   };
 }
@@ -179,6 +213,7 @@ function compareAtmByTrackingId(a, b) {
 
 module.exports = {
   expandAccountShorthand,
+  normalizeMobileNumber,
   escapeRegex,
   normalizeAndValidateAtmPayload,
   buildAtmSearchQuery,

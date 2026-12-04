@@ -54,7 +54,8 @@
     padding-right: 40px;
   }
   
-  .clay-input:focus {
+  .clay-input:focus,
+  .clay-input:focus-within {
     outline: none;
     box-shadow: 
       inset 6px 6px 10px #c5cbd3,

@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   expandAccountShorthand,
+  normalizeMobileNumber,
   normalizeAndValidateAtmPayload,
   buildAtmSearchQuery,
   compareAtmByTrackingId
@@ -23,7 +24,8 @@ test('normalizes customerId and customerName to uppercase and saves without prod
     accountLast4: '6420',
     fullAccountNumber: '',
     productCode: '',
-    trackingId: '35000'
+    trackingId: '35000',
+    mobileNumber: ''
   });
 });
 
@@ -53,7 +55,8 @@ test('saves full 14-digit account number, derives last 4 and productCode, and al
     accountLast4: '6420',
     fullAccountNumber: '07188100006420',
     productCode: '81',
-    trackingId: '35000'
+    trackingId: '35000',
+    mobileNumber: ''
   });
 });
 
@@ -116,7 +119,7 @@ test('buildAtmSearchQuery builds queries for all fields, customerId, customerNam
 
   const allQuery = buildAtmSearchQuery({ q: '35000', searchBy: 'all' });
   assert.equal(Array.isArray(allQuery.$or), true);
-  assert.equal(allQuery.$or.length, 5);
+  assert.equal(allQuery.$or.length, 6);
 
   assert.deepEqual(buildAtmSearchQuery({ q: 'bob12', searchBy: 'customerId' }), {
     customerId: { $regex: 'BOB12', $options: 'i' }
@@ -175,4 +178,32 @@ test('expandAccountShorthand converts PP/XXXX patterns to 14-digit 0718 accounts
   assert.equal(normalized.data.fullAccountNumber, '07188100000565');
   assert.equal(normalized.data.accountLast4, '0565');
   assert.equal(normalized.data.productCode, '81');
+});
+
+test('normalizeMobileNumber handles optional +91 mobile numbers', () => {
+  assert.equal(normalizeMobileNumber(''), '');
+  assert.equal(normalizeMobileNumber('+91'), '');
+  assert.equal(normalizeMobileNumber('9876543210'), '+919876543210');
+  assert.equal(normalizeMobileNumber('+91 98765-43210'), '+919876543210');
+  assert.equal(normalizeMobileNumber('919876543210'), '+919876543210');
+  assert.equal(normalizeMobileNumber('12345'), null);
+
+  const validEntry = normalizeAndValidateAtmPayload({
+    customerId: 'bob12',
+    customerName: 'Test User',
+    accountLast4: '6420',
+    trackingId: '35000',
+    mobileNumber: '9876543210'
+  });
+  assert.equal(validEntry.valid, true);
+  assert.equal(validEntry.data.mobileNumber, '+919876543210');
+
+  const invalidEntry = normalizeAndValidateAtmPayload({
+    customerId: 'bob12',
+    customerName: 'Test User',
+    accountLast4: '6420',
+    trackingId: '35000',
+    mobileNumber: '12345'
+  });
+  assert.equal(invalidEntry.valid, false);
 });

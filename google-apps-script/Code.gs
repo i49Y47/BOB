@@ -23,7 +23,8 @@ const HEADERS = [
   'Last 4 Digits',
   'Custody Status',
   'Collected At',
-  'Updated At'
+  'Updated At',
+  'Mobile Number'
 ];
 
 function onOpen() {
@@ -50,10 +51,17 @@ function getOrCreateAtmSheet() {
     headerRange.setBackground('#0033a0');
     headerRange.setFontColor('#ffffff');
     sheet.setFrozenRows(1);
+  } else if (!sheet.getRange(1, HEADERS.length).getValue()) {
+    const mobileHeader = sheet.getRange(1, HEADERS.length);
+    mobileHeader.setValue('Mobile Number');
+    mobileHeader.setFontWeight('bold');
+    mobileHeader.setBackground('#0033a0');
+    mobileHeader.setFontColor('#ffffff');
   }
 
-  // Keep numeric IDs and account numbers as plain text so leading zeros are never stripped
+  // Keep numeric IDs, account numbers, and +91 mobile numbers as plain text
   sheet.getRange('A:F').setNumberFormat('@');
+  sheet.getRange('J:J').setNumberFormat('@');
   return sheet;
 }
 
@@ -83,7 +91,8 @@ function recordToRowValues(record) {
     String(record.accountLast4 || ''),
     record.status === 'collected' ? 'Collected by Customer' : 'In Custody',
     String(record.collectedAt || ''),
-    String(record.updatedAt || new Date().toISOString())
+    String(record.updatedAt || new Date().toISOString()),
+    String(record.mobileNumber || '')
   ];
 }
 
@@ -100,7 +109,8 @@ function rowArrayToObject(row, rowNumber) {
     accountLast4: accountLast4,
     status: String(row[6] || '').trim(),
     collectedAt: String(row[7] || '').trim(),
-    updatedAt: String(row[8] || '').trim()
+    updatedAt: String(row[8] || '').trim(),
+    mobileNumber: String(row[9] || '').trim()
   };
 }
 
@@ -242,7 +252,7 @@ function handleSheetEdit(e) {
 
   const row = e.range.getRow();
   const col = e.range.getColumn();
-  if (row < 2 || col < 2 || col > 8) return;
+  if (row < 2 || col < 2 || col > HEADERS.length || col === 9) return;
 
   const rangeValues = sheet.getRange(row, 1, 1, HEADERS.length).getDisplayValues()[0];
   const record = rowArrayToObject(rangeValues, row);

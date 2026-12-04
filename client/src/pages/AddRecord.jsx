@@ -12,7 +12,8 @@ const INITIAL_ATM_DATA = {
   customerName: '',
   fullAccountNumber: '',
   accountLast4: '',
-  trackingId: ''
+  trackingId: '',
+  mobileNumber: ''
 };
 
 export default function AddRecord() {
@@ -70,6 +71,7 @@ export default function AddRecord() {
     const expandedFullAccount = expandAccountInput(rawFullAccountNumber);
     const accountLast4 = atmData.accountLast4.trim();
     const trackingId = atmData.trackingId.trim();
+    const mobileDigits = atmData.mobileNumber.trim();
 
     if (!customerId || !/^[A-Z0-9]+$/.test(customerId)) {
       setStatus({ type: 'error', message: 'Customer ID must be alphanumeric.' });
@@ -101,12 +103,18 @@ export default function AddRecord() {
       return;
     }
 
+    if (mobileDigits && !/^\d{10}$/.test(mobileDigits)) {
+      setStatus({ type: 'error', message: 'Mobile number must be 10 digits (after +91).' });
+      return;
+    }
+
     const payload = {
       customerId,
       customerName,
       fullAccountNumber,
       accountLast4: effectiveLast4,
-      trackingId
+      trackingId,
+      mobileNumber: mobileDigits ? `+91${mobileDigits}` : ''
     };
 
     try {
