@@ -119,7 +119,7 @@ test('buildAtmSearchQuery builds queries for all fields, customerId, customerNam
 
   const allQuery = buildAtmSearchQuery({ q: '35000', searchBy: 'all' });
   assert.equal(Array.isArray(allQuery.$or), true);
-  assert.equal(allQuery.$or.length, 6);
+  assert.equal(allQuery.$or.length, 5);
 
   assert.deepEqual(buildAtmSearchQuery({ q: 'bob12', searchBy: 'customerId' }), {
     customerId: { $regex: 'BOB12', $options: 'i' }

@@ -188,8 +188,7 @@ function buildAtmSearchQuery({ q = '', searchBy = 'all' } = {}) {
       { customerName: { $regex: escaped, $options: 'i' } },
       { accountLast4: { $regex: escaped } },
       { fullAccountNumber: { $regex: escaped } },
-      { trackingId: { $regex: escaped } },
-      { mobileNumber: { $regex: escaped } }
+      { trackingId: { $regex: escaped } }
     ]
   };
 }

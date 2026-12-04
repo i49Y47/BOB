@@ -188,7 +188,7 @@ app.get('/api/atm/search', async (req, res) => {
     const trimmed = String(q).trim();
 
     const mongoQuery = buildAtmSearchQuery({ q: trimmed, searchBy });
-    const records = await AtmRecord.find(mongoQuery).sort({ createdAt: -1 });
+    const records = await AtmRecord.find(mongoQuery).select('-mobileNumber').sort({ createdAt: -1 });
     records.sort(compareAtmByTrackingId);
 
     if (trimmed && records.length === 0) {
@@ -213,7 +213,7 @@ app.post('/api/atm', async (req, res) => {
     if (!forceAdd) {
       const existingRecords = await AtmRecord.find({
         customerId: validation.data.customerId
-      }).sort({ createdAt: -1 });
+      }).select('-mobileNumber').sort({ createdAt: -1 });
 
       if (existingRecords.length > 0) {
         return res.status(409).json({
@@ -268,7 +268,9 @@ app.patch('/api/atm/:id/collect', async (req, res) => {
     }
 
     await pushRecordToGoogleSheet('upsert', record);
-    return res.json(record);
+    const sanitized = record.toObject();
+    delete sanitized.mobileNumber;
+    return res.json(sanitized);
   } catch (error) {
     return res.status(500).json({ error: error.message });
   }
