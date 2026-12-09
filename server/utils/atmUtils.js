@@ -63,6 +63,7 @@ function normalizeAndValidateAtmPayload(body = {}) {
   let productCode = String(body.productCode ?? '').trim();
   const trackingId = String(body.trackingId ?? '').trim();
   const mobileNumber = normalizeMobileNumber(body.mobileNumber);
+  const comments = String(body.comments ?? '').trim();
 
   if (!customerId || !/^[A-Z0-9]+$/.test(customerId)) {
     return {
@@ -143,7 +144,8 @@ function normalizeAndValidateAtmPayload(body = {}) {
       fullAccountNumber,
       productCode,
       trackingId,
-      mobileNumber
+      mobileNumber,
+      comments
     }
   };
 }

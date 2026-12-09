@@ -30,6 +30,7 @@ function serializeAtmForSheet(record) {
     accountLast4: String(plain.accountLast4 ?? ''),
     productCode: String(plain.productCode ?? ''),
     mobileNumber: String(plain.mobileNumber ?? ''),
+    comments: String(plain.comments ?? ''),
     status,
     statusLabel: formatStatusLabel(status),
     collectedAt: plain.collectedAt ? new Date(plain.collectedAt).toISOString() : '',
@@ -164,6 +165,7 @@ async function upsertAtmRecordFromSheetRow(AtmRecordModel, rawRow) {
       existing.accountLast4 = validation.data.accountLast4;
       existing.productCode = validation.data.productCode;
       existing.mobileNumber = validation.data.mobileNumber;
+      existing.comments = validation.data.comments;
       existing.status = status;
       existing.collectedAt = collectedAt;
       const saved = await existing.save();

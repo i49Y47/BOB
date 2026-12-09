@@ -60,6 +60,8 @@ test('parseSheetRowStatus and serializeAtmForSheet map custody status cleanly', 
     customerName: 'RAHUL SHARMA',
     fullAccountNumber: '07188100006420',
     accountLast4: '6420',
+    mobileNumber: '+919876543210',
+    comments: 'Handed over with ID proof',
     status: 'collected',
     collectedAt: new Date('2026-12-03T12:00:00.000Z'),
     updatedAt: new Date('2026-12-03T12:00:00.000Z')
@@ -68,6 +70,8 @@ test('parseSheetRowStatus and serializeAtmForSheet map custody status cleanly', 
   assert.equal(serialized.statusLabel, 'Collected by Customer');
   assert.equal(serialized.trackingId, '35000');
   assert.equal(serialized.accountLast4, '6420');
+  assert.equal(serialized.mobileNumber, '+919876543210');
+  assert.equal(serialized.comments, 'Handed over with ID proof');
 });
 
 test('syncAtmWithGoogleSheet imports new sheet rows, updates newer edits, and pushes missing mongo records', async () => {

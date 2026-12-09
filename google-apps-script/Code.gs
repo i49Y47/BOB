@@ -4,8 +4,8 @@
  * Setup:
  * 1. Open your Google Sheet -> Extensions -> Apps Script.
  * 2. Paste this file into Code.gs and configure SHEET_SYNC_SECRET (and optional BACKEND_URL).
- * 3. Run `setupAtmSheet` once to create/format the "ATM Records" tab.
- * 4. Deploy -> New deployment -> Web app (Execute as: Me, Who has access: Anyone).
+ * 3. Run `setupAtmSheet` once to create/migrate/format the "ATM Records" tab.
+ * 4. Deploy -> New deployment (or Manage deployments -> New version) -> Web app (Execute as: Me, Who has access: Anyone).
  *    Copy the Web App URL into `server/.env` as GOOGLE_SHEET_WEBHOOK_URL.
  * 5. (Recommended) Triggers -> Add Trigger -> `handleSheetEdit` -> From spreadsheet -> On edit.
  */
@@ -21,11 +21,20 @@ const HEADERS = [
   'Customer Name',
   'Full Account Number',
   'Last 4 Digits',
+  'Mobile Number',
+  'Comments',
   'Custody Status',
   'Collected At',
-  'Updated At',
-  'Mobile Number'
+  'Updated At'
 ];
+
+// 1-based column indices matching HEADERS
+const COL_RECORD_ID = 1;
+const COL_CUSTOMER_ID = 3;
+const COL_CUSTOMER_NAME = 4;
+const COL_LAST4 = 6;
+const COL_STATUS = 9;
+const COL_UPDATED_AT = 11;
 
 function onOpen() {
   SpreadsheetApp.getUi()
@@ -36,6 +45,64 @@ function onOpen() {
     .addToUi();
 }
 
+function styleHeaderRow(sheet) {
+  const headerRange = sheet.getRange(1, 1, 1, HEADERS.length);
+  headerRange.setFontWeight('bold');
+  headerRange.setBackground('#0033a0');
+  headerRange.setFontColor('#ffffff');
+  sheet.setFrozenRows(1);
+}
+
+/**
+ * Ensures Row 1 matches HEADERS in exact order.
+ * If the sheet uses an older column order (e.g. Mobile Number at Col J),
+ * migrates existing rows by header name without losing data.
+ */
+function ensureSheetLayout(sheet) {
+  const firstCell = String(sheet.getRange(1, 1).getValue() || '').trim();
+  if (!firstCell) {
+    sheet.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]);
+    styleHeaderRow(sheet);
+    return;
+  }
+
+  const existingColCount = Math.max(sheet.getLastColumn(), HEADERS.length);
+  const currentHeaders = sheet
+    .getRange(1, 1, 1, existingColCount)
+    .getDisplayValues()[0]
+    .map((h) => String(h || '').trim());
+
+  const alreadyAligned = HEADERS.every((header, idx) => currentHeaders[idx] === header);
+  if (alreadyAligned) {
+    return;
+  }
+
+  const headerIndexByName = {};
+  currentHeaders.forEach((name, idx) => {
+    if (name) {
+      headerIndexByName[name.toLowerCase()] = idx;
+    }
+  });
+
+  const lastRow = sheet.getLastRow();
+  if (lastRow >= 2) {
+    const existingRows = sheet.getRange(2, 1, lastRow - 1, existingColCount).getDisplayValues();
+    const migratedRows = existingRows.map((row) =>
+      HEADERS.map((header) => {
+        const oldIdx = headerIndexByName[header.toLowerCase()];
+        return oldIdx !== undefined ? String(row[oldIdx] || '') : '';
+      })
+    );
+
+    // Format A:G as plain text before writing migrated account & mobile values
+    sheet.getRange('A:G').setNumberFormat('@');
+    sheet.getRange(2, 1, migratedRows.length, HEADERS.length).setValues(migratedRows);
+  }
+
+  sheet.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]);
+  styleHeaderRow(sheet);
+}
+
 function getOrCreateAtmSheet() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sheet = ss.getSheetByName(SHEET_NAME);
@@ -43,25 +110,10 @@ function getOrCreateAtmSheet() {
     sheet = ss.insertSheet(SHEET_NAME);
   }
 
-  const firstCell = sheet.getRange(1, 1).getValue();
-  if (!firstCell) {
-    sheet.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]);
-    const headerRange = sheet.getRange(1, 1, 1, HEADERS.length);
-    headerRange.setFontWeight('bold');
-    headerRange.setBackground('#0033a0');
-    headerRange.setFontColor('#ffffff');
-    sheet.setFrozenRows(1);
-  } else if (!sheet.getRange(1, HEADERS.length).getValue()) {
-    const mobileHeader = sheet.getRange(1, HEADERS.length);
-    mobileHeader.setValue('Mobile Number');
-    mobileHeader.setFontWeight('bold');
-    mobileHeader.setBackground('#0033a0');
-    mobileHeader.setFontColor('#ffffff');
-  }
+  ensureSheetLayout(sheet);
 
   // Keep numeric IDs, account numbers, and +91 mobile numbers as plain text
-  sheet.getRange('A:F').setNumberFormat('@');
-  sheet.getRange('J:J').setNumberFormat('@');
+  sheet.getRange('A:G').setNumberFormat('@');
   return sheet;
 }
 
@@ -89,10 +141,11 @@ function recordToRowValues(record) {
     String(record.customerName || '').toUpperCase(),
     String(record.fullAccountNumber || ''),
     String(record.accountLast4 || ''),
+    String(record.mobileNumber || ''),
+    String(record.comments || ''),
     record.status === 'collected' ? 'Collected by Customer' : 'In Custody',
     String(record.collectedAt || ''),
-    String(record.updatedAt || new Date().toISOString()),
-    String(record.mobileNumber || '')
+    String(record.updatedAt || new Date().toISOString())
   ];
 }
 
@@ -107,10 +160,11 @@ function rowArrayToObject(row, rowNumber) {
     customerName: String(row[3] || '').trim().toUpperCase(),
     fullAccountNumber: fullAccountNumber,
     accountLast4: accountLast4,
-    status: String(row[6] || '').trim(),
-    collectedAt: String(row[7] || '').trim(),
-    updatedAt: String(row[8] || '').trim(),
-    mobileNumber: String(row[9] || '').trim()
+    mobileNumber: String(row[6] || '').trim(),
+    comments: String(row[7] || '').trim(),
+    status: String(row[8] || '').trim(),
+    collectedAt: String(row[9] || '').trim(),
+    updatedAt: String(row[10] || '').trim()
   };
 }
 
@@ -118,7 +172,7 @@ function findRowIndexById(sheet, recordId) {
   if (!recordId) return -1;
   const lastRow = sheet.getLastRow();
   if (lastRow < 2) return -1;
-  const ids = sheet.getRange(2, 1, lastRow - 1, 1).getDisplayValues();
+  const ids = sheet.getRange(2, COL_RECORD_ID, lastRow - 1, 1).getDisplayValues();
   for (let i = 0; i < ids.length; i++) {
     if (String(ids[i][0]).trim() === recordId) {
       return i + 2;
@@ -243,7 +297,7 @@ function isDeleteStatus(value) {
 /**
  * Installable On-Edit Trigger:
  * Normalizes edits, stamps Updated At, and pushes completed rows to BACKEND_URL (if set).
- * Typing DELETE in Custody Status (Col G) removes the entry from both MongoDB and Google Sheets.
+ * Typing DELETE in Custody Status (Col I) removes the entry from both MongoDB and Google Sheets.
  */
 function handleSheetEdit(e) {
   if (!e || !e.range) return;
@@ -252,14 +306,16 @@ function handleSheetEdit(e) {
 
   const row = e.range.getRow();
   const col = e.range.getColumn();
-  if (row < 2 || col < 2 || col > HEADERS.length || col === 9) return;
+  if (row < 2 || col < 2 || col > HEADERS.length || col === COL_UPDATED_AT) return;
+
+  ensureSheetLayout(sheet);
 
   const rangeValues = sheet.getRange(row, 1, 1, HEADERS.length).getDisplayValues()[0];
   const record = rowArrayToObject(rangeValues, row);
 
   if (isDeleteStatus(record.status)) {
     const updatedAtDelete = new Date().toISOString();
-    sheet.getRange(row, 9).setValue(updatedAtDelete);
+    sheet.getRange(row, COL_UPDATED_AT).setValue(updatedAtDelete);
 
     if (!BACKEND_URL) {
       return;
@@ -283,13 +339,13 @@ function handleSheetEdit(e) {
 
   // Auto-uppercase Customer ID & Customer Name, auto-fill Last 4 from Full Account, and stamp Updated At
   const updatedAt = new Date().toISOString();
-  sheet.getRange(row, 3).setValue(record.customerId);
-  sheet.getRange(row, 4).setValue(record.customerName);
+  sheet.getRange(row, COL_CUSTOMER_ID).setValue(record.customerId);
+  sheet.getRange(row, COL_CUSTOMER_NAME).setValue(record.customerName);
   if (record.fullAccountNumber.length === 14 && !rangeValues[5]) {
-    sheet.getRange(row, 6).setValue(record.fullAccountNumber.slice(-4));
+    sheet.getRange(row, COL_LAST4).setValue(record.fullAccountNumber.slice(-4));
     record.accountLast4 = record.fullAccountNumber.slice(-4);
   }
-  sheet.getRange(row, 9).setValue(updatedAt);
+  sheet.getRange(row, COL_UPDATED_AT).setValue(updatedAt);
 
   if (!BACKEND_URL) return;
   if (!record.trackingId || !record.customerId || !record.customerName || (!record.accountLast4 && record.fullAccountNumber.length !== 14)) {
@@ -326,8 +382,8 @@ function deleteSelectedRowInBoth() {
     return;
   }
 
-  const recordId = String(sheet.getRange(row, 1).getDisplayValue() || '').trim();
-  const customerId = String(sheet.getRange(row, 3).getDisplayValue() || '').trim();
+  const recordId = String(sheet.getRange(row, COL_RECORD_ID).getDisplayValue() || '').trim();
+  const customerId = String(sheet.getRange(row, COL_CUSTOMER_ID).getDisplayValue() || '').trim();
   const confirm = ui.alert(
     'Delete ATM Entry',
     'Delete row ' + row + (customerId ? ' (' + customerId + ')' : '') + ' from both Google Sheets and MongoDB?',
@@ -351,8 +407,8 @@ function deleteSelectedRowInBoth() {
   }
 
   if (recordId && !BACKEND_URL) {
-    sheet.getRange(row, 7).setValue('DELETE');
-    sheet.getRange(row, 9).setValue(new Date().toISOString());
+    sheet.getRange(row, COL_STATUS).setValue('DELETE');
+    sheet.getRange(row, COL_UPDATED_AT).setValue(new Date().toISOString());
     ui.alert('Marked DELETE. It will be removed from both MongoDB and Google Sheets on the next sync.');
     return;
   }

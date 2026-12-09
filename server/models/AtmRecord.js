@@ -53,6 +53,11 @@ const AtmRecordSchema = new mongoose.Schema({
       message: 'Mobile number must be +91 followed by 10 digits'
     }
   },
+  comments: {
+    type: String,
+    default: '',
+    trim: true
+  },
   status: {
     type: String,
     enum: ['in_custody', 'collected'],

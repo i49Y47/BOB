@@ -25,7 +25,8 @@ test('normalizes customerId and customerName to uppercase and saves without prod
     fullAccountNumber: '',
     productCode: '',
     trackingId: '35000',
-    mobileNumber: ''
+    mobileNumber: '',
+    comments: ''
   });
 });
 
@@ -56,7 +57,8 @@ test('saves full 14-digit account number, derives last 4 and productCode, and al
     fullAccountNumber: '07188100006420',
     productCode: '81',
     trackingId: '35000',
-    mobileNumber: ''
+    mobileNumber: '',
+    comments: ''
   });
 });
 
