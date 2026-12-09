@@ -264,6 +264,24 @@ async function syncAtmWithGoogleSheet(AtmRecordModel, fetchImpl = fetch) {
       }
     } else if (!sheetUpdatedAt || mongoUpdatedAt.getTime() > sheetUpdatedAt.getTime() + 1000) {
       recordsToPush.push(serializeAtmForSheet(existing));
+    } else {
+      // Timestamps match, but backfill mobileNumber/comments if one side was populated before the column existed
+      const mongoMobile = String(existing.mobileNumber ?? '').trim();
+      const sheetMobile = String(row.mobileNumber ?? '').trim();
+      const mongoComments = String(existing.comments ?? '').trim();
+      const sheetComments = String(row.comments ?? '').trim();
+
+      if ((mongoMobile && !sheetMobile) || (mongoComments && !sheetComments)) {
+        recordsToPush.push(serializeAtmForSheet(existing));
+      } else if ((!mongoMobile && sheetMobile) || (!mongoComments && sheetComments)) {
+        const result = await upsertAtmRecordFromSheetRow(AtmRecordModel, {
+          ...row,
+          _id: rawId
+        });
+        if (result.valid) {
+          updatedCount += 1;
+        }
+      }
     }
   }
 

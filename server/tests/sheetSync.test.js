@@ -263,3 +263,106 @@ test('syncAtmWithGoogleSheet deletes records marked DELETE in sheet from MongoDB
     }
   }
 });
+
+test('syncAtmWithGoogleSheet backfills mobileNumber in both directions even when updatedAt matches', async () => {
+  const prevUrl = process.env.GOOGLE_SHEET_WEBHOOK_URL;
+  process.env.GOOGLE_SHEET_WEBHOOK_URL = 'https://script.google.com/macros/s/test/exec';
+
+  try {
+    const pushMobileId = new mongoose.Types.ObjectId();
+    const pullMobileId = new mongoose.Types.ObjectId();
+    const sameTs = '2026-12-04T12:00:00.000Z';
+
+    const MockModel = createMockAtmModel([
+      {
+        _id: pushMobileId,
+        trackingId: '35001',
+        customerId: 'BOB101',
+        customerName: 'MONGO HAS MOBILE',
+        accountLast4: '1111',
+        mobileNumber: '+919876543210',
+        status: 'in_custody',
+        updatedAt: new Date(sameTs)
+      },
+      {
+        _id: pullMobileId,
+        trackingId: '35002',
+        customerId: 'BOB102',
+        customerName: 'SHEET HAS MOBILE',
+        accountLast4: '2222',
+        mobileNumber: '',
+        status: 'in_custody',
+        updatedAt: new Date(sameTs)
+      }
+    ]);
+
+    const postedPayloads = [];
+    const mockFetch = async (url, options = {}) => {
+      if ((options.method || 'GET') === 'GET') {
+        return {
+          ok: true,
+          headers: { get: () => 'application/json' },
+          json: async () => ({
+            ok: true,
+            rows: [
+              {
+                rowNumber: 2,
+                _id: String(pushMobileId),
+                trackingId: '35001',
+                customerId: 'BOB101',
+                customerName: 'MONGO HAS MOBILE',
+                accountLast4: '1111',
+                mobileNumber: '',
+                status: 'In Custody',
+                updatedAt: sameTs
+              },
+              {
+                rowNumber: 3,
+                _id: String(pullMobileId),
+                trackingId: '35002',
+                customerId: 'BOB102',
+                customerName: 'SHEET HAS MOBILE',
+                accountLast4: '2222',
+                mobileNumber: '9123456789',
+                status: 'In Custody',
+                updatedAt: sameTs
+              }
+            ]
+          })
+        };
+      }
+
+      postedPayloads.push(JSON.parse(options.body));
+      return {
+        ok: true,
+        headers: { get: () => 'application/json' },
+        json: async () => ({ ok: true })
+      };
+    };
+
+    const summary = await syncAtmWithGoogleSheet(MockModel, mockFetch);
+
+    assert.deepEqual(summary, {
+      configured: true,
+      importedCount: 0,
+      updatedCount: 1,
+      deletedCount: 0,
+      pushedCount: 1,
+      skippedCount: 0
+    });
+
+    const updatedMongo = await MockModel.findById(pullMobileId);
+    assert.equal(updatedMongo.mobileNumber, '+919123456789');
+
+    assert.equal(postedPayloads.length, 1);
+    assert.equal(postedPayloads[0].action, 'bulk_upsert');
+    assert.equal(postedPayloads[0].records[0]._id, String(pushMobileId));
+    assert.equal(postedPayloads[0].records[0].mobileNumber, '+919876543210');
+  } finally {
+    if (prevUrl === undefined) {
+      delete process.env.GOOGLE_SHEET_WEBHOOK_URL;
+    } else {
+      process.env.GOOGLE_SHEET_WEBHOOK_URL = prevUrl;
+    }
+  }
+});
