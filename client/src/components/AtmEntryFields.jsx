@@ -1,6 +1,6 @@
 import { expandAccountInput, sanitizeAccountInput } from '../utils/accountFormat';
 
-export default function AtmEntryFields({ atmData, onChange, nextTrackingId }) {
+export default function AtmEntryFields({ atmData, onChange, nextTrackingId, customerIdRef }) {
   const handleCustomerIdChange = (e) => {
     const normalized = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
     onChange({ ...atmData, customerId: normalized });
@@ -63,6 +63,7 @@ export default function AtmEntryFields({ atmData, onChange, nextTrackingId }) {
           Customer ID <span className="text-red-500">*</span>
         </label>
         <input
+          ref={customerIdRef}
           id="atm-customer-id"
           required
           type="text"

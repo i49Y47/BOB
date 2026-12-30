@@ -157,7 +157,7 @@ export default function SearchRecord() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 sm:mb-6">
           <h2 className="text-xl sm:text-2xl font-bold text-[var(--bob-blue)] flex items-center gap-2">
             <Search className="text-[var(--bob-orange)] shrink-0" />
-            {isAtmModule ? 'ATM Search' : 'Find a Record'}
+            {isAtmModule ? 'ATM Module' : 'Find a Record'}
           </h2>
 
           {isAtmModule && (

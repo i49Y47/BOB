@@ -4,7 +4,7 @@ This app supports **two-way sync** between MongoDB (`AtmRecord`) and Google Shee
 
 1. **Website → Google Sheets (instant)**: Adding an ATM entry (`Add Record`) or marking one as collected (`Mark Collected by Customer`) immediately pushes the row to your Google Sheet.
 2. **Google Sheets → MongoDB (automatic + on-demand)**:
-   - **Localhost or deployed**: Click **Sync Google Sheet** in ATM Search, or let the backend auto-sync every 30 seconds (`SHEET_SYNC_INTERVAL_MS=30000`). New rows added in the sheet are inserted into MongoDB and automatically receive their `Record ID` in column A.
+   - **Localhost or deployed**: Click **Sync Google Sheet** in ATM Module, or let the backend auto-sync every 30 seconds (`SHEET_SYNC_INTERVAL_MS=30000`). New rows added in the sheet are inserted into MongoDB and automatically receive their `Record ID` in column A.
    - **Deployed / public backend**: Configure `BACKEND_URL` and an installable `On edit` trigger in Apps Script for instant push on every cell edit.
 
 ## Step 1: Add the Apps Script to Your Google Sheet
@@ -40,4 +40,4 @@ SHEET_SYNC_SECRET=
 SHEET_SYNC_INTERVAL_MS=30000
 ```
 
-Restart the backend server (`npm --prefix server start`), then open **Search → ATM Search** and click **Sync Google Sheet** once to sync any existing MongoDB records and sheet rows.
+Restart the backend server (`npm --prefix server start`), then open **Search → ATM Module** and click **Sync Google Sheet** once to sync any existing MongoDB records and sheet rows.

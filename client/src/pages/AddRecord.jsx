@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { Save, AlertCircle } from 'lucide-react';
@@ -49,8 +49,15 @@ export default function AddRecord() {
     newData: null
   });
   const [nextTrackingId, setNextTrackingId] = useState('');
+  const customerIdRef = useRef(null);
 
   const isAtmModule = formData.moduleType === ATM_MODULE_TYPE;
+
+  const focusCustomerId = useCallback(() => {
+    requestAnimationFrame(() => {
+      customerIdRef.current?.focus();
+    });
+  }, []);
 
   const refreshNextTrackingId = useCallback(async () => {
     try {
@@ -79,6 +86,19 @@ export default function AddRecord() {
   const handleRangedChange = (e) => {
     const { name, value } = e.target;
     setRangedAccounts(prev => ({ ...prev, [name]: value }));
+  };
+
+  const handleAtmSaveSuccess = (savedTrackingId) => {
+    setStatus({
+      type: 'success',
+      message: savedTrackingId
+        ? `ATM entry saved successfully! Tracking ID: #${savedTrackingId}`
+        : 'ATM entry saved successfully!'
+    });
+    setAtmData(INITIAL_ATM_DATA);
+    refreshNextTrackingId();
+    focusCustomerId();
+    setTimeout(() => setStatus({ type: '', message: '' }), 3500);
   };
 
   const handleAtmSubmit = async () => {
@@ -137,17 +157,7 @@ export default function AddRecord() {
     try {
       const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5050';
       const response = await axios.post(`${API_URL}/api/atm`, payload);
-      const savedTrackingId = response.data?.trackingId;
-
-      setStatus({
-        type: 'success',
-        message: savedTrackingId
-          ? `ATM entry saved successfully! Tracking ID: #${savedTrackingId}`
-          : 'ATM entry saved successfully!'
-      });
-      setAtmData(INITIAL_ATM_DATA);
-      refreshNextTrackingId();
-      setTimeout(() => setStatus({ type: '', message: '' }), 3500);
+      handleAtmSaveSuccess(response.data?.trackingId);
     } catch (error) {
       if (error.response?.status === 409) {
         setStatus({ type: '', message: '' });
@@ -172,18 +182,9 @@ export default function AddRecord() {
         ...atmDuplicateModal.newData,
         action: 'add'
       });
-      const savedTrackingId = response.data?.trackingId;
 
       setAtmDuplicateModal({ isOpen: false, existingRecords: [], newData: null });
-      setStatus({
-        type: 'success',
-        message: savedTrackingId
-          ? `ATM entry saved successfully! Tracking ID: #${savedTrackingId}`
-          : 'ATM entry saved successfully!'
-      });
-      setAtmData(INITIAL_ATM_DATA);
-      refreshNextTrackingId();
-      setTimeout(() => setStatus({ type: '', message: '' }), 3500);
+      handleAtmSaveSuccess(response.data?.trackingId);
     } catch (error) {
       setAtmDuplicateModal({ isOpen: false, existingRecords: [], newData: null });
       setStatus({ type: 'error', message: error.response?.data?.error || 'Failed to save ATM entry' });
@@ -317,6 +318,7 @@ export default function AddRecord() {
               atmData={atmData}
               onChange={setAtmData}
               nextTrackingId={nextTrackingId}
+              customerIdRef={customerIdRef}
             />
           ) : (
             <>
