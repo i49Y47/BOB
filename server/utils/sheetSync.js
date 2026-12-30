@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const { normalizeAndValidateAtmPayload } = require('./atmUtils');
+const { normalizeAndValidateAtmPayload, getNextTrackingId } = require('./atmUtils');
 
 function isDeleteMarker(rawStatus) {
   const normalized = String(rawStatus ?? '').trim().toLowerCase();
@@ -158,7 +158,7 @@ async function upsertAtmRecordFromSheetRow(AtmRecordModel, rawRow) {
   if (rawId && mongoose.Types.ObjectId.isValid(rawId)) {
     const existing = await AtmRecordModel.findById(rawId);
     if (existing) {
-      existing.trackingId = validation.data.trackingId;
+      existing.trackingId = validation.data.trackingId || existing.trackingId || await getNextTrackingId(AtmRecordModel);
       existing.customerId = validation.data.customerId;
       existing.customerName = validation.data.customerName;
       existing.fullAccountNumber = validation.data.fullAccountNumber;
@@ -173,8 +173,10 @@ async function upsertAtmRecordFromSheetRow(AtmRecordModel, rawRow) {
     }
   }
 
+  const trackingId = validation.data.trackingId || await getNextTrackingId(AtmRecordModel);
   const created = new AtmRecordModel({
     ...validation.data,
+    trackingId,
     status,
     collectedAt
   });

@@ -109,6 +109,10 @@ function AccountNumberDisplay({ item }) {
     );
   }
 
+  if (!item.accountLast4) {
+    return <span className="text-gray-400">-</span>;
+  }
+
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
       <span className="text-gray-400">
@@ -405,7 +409,9 @@ export default function AtmSearchResults({
                   <td className="p-3.5 font-mono text-gray-700 whitespace-nowrap">
                     <AccountNumberDisplay item={item} />
                   </td>
-                  <td className="p-3.5 font-mono font-bold text-[var(--bob-orange)]">{item.accountLast4}</td>
+                  <td className="p-3.5 font-mono font-bold text-[var(--bob-orange)]">
+                    {item.accountLast4 || <span className="text-gray-400">-</span>}
+                  </td>
                   <td className="p-3.5">
                     <CustodyBadge isCollected={isCollected} collectedAt={item.collectedAt} />
                   </td>
@@ -478,7 +484,7 @@ export default function AtmSearchResults({
                 </div>
                 <div>
                   <div className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">
-                    Account Number (Last 4: <span className="text-[var(--bob-orange)]">{item.accountLast4}</span>)
+                    Account Number (Last 4: <span className="text-[var(--bob-orange)]">{item.accountLast4 || '-'}</span>)
                   </div>
                   <div className="font-mono text-gray-700 mt-0.5 break-all">
                     <AccountNumberDisplay item={item} />

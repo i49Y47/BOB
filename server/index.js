@@ -7,7 +7,8 @@ const AtmRecord = require('./models/AtmRecord');
 const {
   normalizeAndValidateAtmPayload,
   buildAtmSearchQuery,
-  compareAtmByTrackingId
+  compareAtmByTrackingId,
+  getNextTrackingId
 } = require('./utils/atmUtils');
 const {
   getSheetConfig,
@@ -201,6 +202,16 @@ app.get('/api/atm/search', async (req, res) => {
   }
 });
 
+// Get next auto-generated Tracking ID (highest existing + 1)
+app.get('/api/atm/next-tracking-id', async (req, res) => {
+  try {
+    const nextTrackingId = await getNextTrackingId(AtmRecord);
+    return res.json({ nextTrackingId });
+  } catch (error) {
+    return res.status(500).json({ error: error.message });
+  }
+});
+
 // Add a new ATM entry (checks for existing customerId unless action === 'add')
 app.post('/api/atm', async (req, res) => {
   try {
@@ -209,23 +220,28 @@ app.post('/api/atm', async (req, res) => {
       return res.status(400).json({ error: validation.error });
     }
 
+    const atmData = {
+      ...validation.data,
+      trackingId: validation.data.trackingId || await getNextTrackingId(AtmRecord)
+    };
+
     const forceAdd = req.body?.action === 'add' || req.body?.force === true;
     if (!forceAdd) {
       const existingRecords = await AtmRecord.find({
-        customerId: validation.data.customerId
+        customerId: atmData.customerId
       }).select('-mobileNumber').sort({ createdAt: -1 });
 
       if (existingRecords.length > 0) {
         return res.status(409).json({
           exists: true,
-          message: `Customer ID ${validation.data.customerId} already exists.`,
+          message: `Customer ID ${atmData.customerId} already exists.`,
           existingRecords,
-          newRecord: validation.data
+          newRecord: atmData
         });
       }
     }
 
-    const newAtmRecord = new AtmRecord(validation.data);
+    const newAtmRecord = new AtmRecord(atmData);
     const savedRecord = await newAtmRecord.save();
     const sheetResult = await pushRecordToGoogleSheet('upsert', savedRecord);
     return res.status(201).json({

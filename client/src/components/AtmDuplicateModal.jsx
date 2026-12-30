@@ -4,7 +4,10 @@ function formatAccountDisplay(record) {
   if (record.fullAccountNumber) {
     return record.fullAccountNumber;
   }
-  return `••••••••••${record.accountLast4}`;
+  if (record.accountLast4) {
+    return `••••••••••${record.accountLast4}`;
+  }
+  return '-';
 }
 
 export default function AtmDuplicateModal({

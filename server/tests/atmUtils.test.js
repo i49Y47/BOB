@@ -5,7 +5,8 @@ const {
   normalizeMobileNumber,
   normalizeAndValidateAtmPayload,
   buildAtmSearchQuery,
-  compareAtmByTrackingId
+  compareAtmByTrackingId,
+  computeNextTrackingId
 } = require('../utils/atmUtils');
 
 test('normalizes customerId and customerName to uppercase and saves without productCode', () => {
@@ -62,7 +63,23 @@ test('saves full 14-digit account number, derives last 4 and productCode, and al
   });
 });
 
-test('rejects invalid customerId, mismatched last4, invalid productCode, and missing or non-numeric trackingId', () => {
+test('allows optional account numbers and optional trackingId, while rejecting invalid formats', () => {
+  const minimal = normalizeAndValidateAtmPayload({
+    customerId: 'AB12',
+    customerName: 'Minimal Customer'
+  });
+  assert.equal(minimal.valid, true);
+  assert.deepEqual(minimal.data, {
+    customerId: 'AB12',
+    customerName: 'MINIMAL CUSTOMER',
+    accountLast4: '',
+    fullAccountNumber: '',
+    productCode: '',
+    trackingId: '',
+    mobileNumber: '',
+    comments: ''
+  });
+
   assert.equal(
     normalizeAndValidateAtmPayload({
       customerId: 'AB-12',
@@ -88,6 +105,16 @@ test('rejects invalid customerId, mismatched last4, invalid productCode, and mis
     normalizeAndValidateAtmPayload({
       customerId: 'AB12',
       customerName: 'Test',
+      accountLast4: '64',
+      trackingId: '35000'
+    }).valid,
+    false
+  );
+
+  assert.equal(
+    normalizeAndValidateAtmPayload({
+      customerId: 'AB12',
+      customerName: 'Test',
       accountLast4: '6420',
       productCode: '8',
       trackingId: '35000'
@@ -100,19 +127,22 @@ test('rejects invalid customerId, mismatched last4, invalid productCode, and mis
       customerId: 'AB12',
       customerName: 'Test',
       accountLast4: '6420',
-      trackingId: ''
-    }).valid,
-    false
-  );
-
-  assert.equal(
-    normalizeAndValidateAtmPayload({
-      customerId: 'AB12',
-      customerName: 'Test',
-      accountLast4: '6420',
       trackingId: '10A'
     }).valid,
     false
+  );
+});
+
+test('computeNextTrackingId returns highest numeric trackingId + 1', () => {
+  assert.equal(computeNextTrackingId([]), '1');
+  assert.equal(
+    computeNextTrackingId([
+      { trackingId: '999' },
+      { trackingId: '40010' },
+      { trackingId: '102' },
+      { trackingId: '' }
+    ]),
+    '40011'
   );
 });
 

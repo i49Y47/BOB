@@ -16,9 +16,12 @@ const AtmRecordSchema = new mongoose.Schema({
   },
   accountLast4: {
     type: String,
-    required: true,
+    default: '',
     trim: true,
-    match: /^\d{4}$/
+    validate: {
+      validator: (value) => value === '' || /^\d{4}$/.test(value),
+      message: 'Last 4 digits must be 4 digits'
+    }
   },
   fullAccountNumber: {
     type: String,

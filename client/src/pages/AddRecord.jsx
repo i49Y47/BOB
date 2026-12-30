@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { Save, AlertCircle } from 'lucide-react';
@@ -48,8 +48,25 @@ export default function AddRecord() {
     existingRecords: [],
     newData: null
   });
+  const [nextTrackingId, setNextTrackingId] = useState('');
 
   const isAtmModule = formData.moduleType === ATM_MODULE_TYPE;
+
+  const refreshNextTrackingId = useCallback(async () => {
+    try {
+      const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5050';
+      const response = await axios.get(`${API_URL}/api/atm/next-tracking-id`);
+      setNextTrackingId(response.data?.nextTrackingId || '');
+    } catch {
+      setNextTrackingId('');
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isAtmModule) {
+      refreshNextTrackingId();
+    }
+  }, [isAtmModule, refreshNextTrackingId]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -93,13 +110,13 @@ export default function AddRecord() {
 
     const fullAccountNumber = expandedFullAccount;
     const effectiveLast4 = fullAccountNumber ? fullAccountNumber.slice(-4) : accountLast4;
-    if (!/^\d{4}$/.test(effectiveLast4)) {
-      setStatus({ type: 'error', message: 'Enter either the last 4 digits or a 14-digit full account number.' });
+    if (effectiveLast4 && !/^\d{4}$/.test(effectiveLast4)) {
+      setStatus({ type: 'error', message: 'Last 4 digits must be exactly 4 digits.' });
       return;
     }
 
-    if (!trackingId || !/^\d+$/.test(trackingId)) {
-      setStatus({ type: 'error', message: 'Tracking ID is required and must be numeric.' });
+    if (trackingId && !/^\d+$/.test(trackingId)) {
+      setStatus({ type: 'error', message: 'Tracking ID must be numeric.' });
       return;
     }
 
@@ -119,11 +136,18 @@ export default function AddRecord() {
 
     try {
       const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5050';
-      await axios.post(`${API_URL}/api/atm`, payload);
+      const response = await axios.post(`${API_URL}/api/atm`, payload);
+      const savedTrackingId = response.data?.trackingId;
 
-      setStatus({ type: 'success', message: 'ATM entry saved successfully!' });
+      setStatus({
+        type: 'success',
+        message: savedTrackingId
+          ? `ATM entry saved successfully! Tracking ID: #${savedTrackingId}`
+          : 'ATM entry saved successfully!'
+      });
       setAtmData(INITIAL_ATM_DATA);
-      setTimeout(() => setStatus({ type: '', message: '' }), 3000);
+      refreshNextTrackingId();
+      setTimeout(() => setStatus({ type: '', message: '' }), 3500);
     } catch (error) {
       if (error.response?.status === 409) {
         setStatus({ type: '', message: '' });
@@ -144,15 +168,22 @@ export default function AddRecord() {
     try {
       setStatus({ type: 'loading', message: 'Saving ATM entry...' });
       const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5050';
-      await axios.post(`${API_URL}/api/atm`, {
+      const response = await axios.post(`${API_URL}/api/atm`, {
         ...atmDuplicateModal.newData,
         action: 'add'
       });
+      const savedTrackingId = response.data?.trackingId;
 
       setAtmDuplicateModal({ isOpen: false, existingRecords: [], newData: null });
-      setStatus({ type: 'success', message: 'ATM entry saved successfully!' });
+      setStatus({
+        type: 'success',
+        message: savedTrackingId
+          ? `ATM entry saved successfully! Tracking ID: #${savedTrackingId}`
+          : 'ATM entry saved successfully!'
+      });
       setAtmData(INITIAL_ATM_DATA);
-      setTimeout(() => setStatus({ type: '', message: '' }), 3000);
+      refreshNextTrackingId();
+      setTimeout(() => setStatus({ type: '', message: '' }), 3500);
     } catch (error) {
       setAtmDuplicateModal({ isOpen: false, existingRecords: [], newData: null });
       setStatus({ type: 'error', message: error.response?.data?.error || 'Failed to save ATM entry' });
@@ -282,7 +313,11 @@ export default function AddRecord() {
           </div>
 
           {isAtmModule ? (
-            <AtmEntryFields atmData={atmData} onChange={setAtmData} />
+            <AtmEntryFields
+              atmData={atmData}
+              onChange={setAtmData}
+              nextTrackingId={nextTrackingId}
+            />
           ) : (
             <>
               <div className="flex flex-col gap-2">

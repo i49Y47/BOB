@@ -103,10 +103,10 @@ function normalizeAndValidateAtmPayload(body = {}) {
         error: 'Last 4 digits must match the end of the 14-digit account number.'
       };
     }
-  } else if (!/^\d{4}$/.test(accountLast4)) {
+  } else if (accountLast4 && !/^\d{4}$/.test(accountLast4)) {
     return {
       valid: false,
-      error: 'Please enter the last 4 digits or the full 14-digit account number.'
+      error: 'Last 4 digits of account number must be exactly 4 digits.'
     };
   }
 
@@ -121,10 +121,10 @@ function normalizeAndValidateAtmPayload(body = {}) {
     };
   }
 
-  if (!trackingId || !/^\d+$/.test(trackingId)) {
+  if (trackingId && !/^\d+$/.test(trackingId)) {
     return {
       valid: false,
-      error: 'Tracking ID is required and must be numeric.'
+      error: 'Tracking ID must be numeric.'
     };
   }
 
@@ -212,11 +212,38 @@ function compareAtmByTrackingId(a, b) {
   return String(a?.productCode ?? '').localeCompare(String(b?.productCode ?? ''));
 }
 
+/**
+ * Computes the next numeric Tracking ID from existing records (highest + 1).
+ */
+function computeNextTrackingId(records = []) {
+  let maxTracking = 0;
+  for (const record of records) {
+    const raw = String(record?.trackingId ?? '').trim();
+    if (/^\d+$/.test(raw)) {
+      const num = Number(raw);
+      if (Number.isSafeInteger(num) && num > maxTracking) {
+        maxTracking = num;
+      }
+    }
+  }
+  return String(maxTracking + 1);
+}
+
+/**
+ * Queries AtmRecordModel for existing tracking IDs and returns highest + 1.
+ */
+async function getNextTrackingId(AtmRecordModel) {
+  const existing = await AtmRecordModel.find({}, { trackingId: 1 });
+  return computeNextTrackingId(existing);
+}
+
 module.exports = {
   expandAccountShorthand,
   normalizeMobileNumber,
   escapeRegex,
   normalizeAndValidateAtmPayload,
   buildAtmSearchQuery,
-  compareAtmByTrackingId
+  compareAtmByTrackingId,
+  computeNextTrackingId,
+  getNextTrackingId
 };

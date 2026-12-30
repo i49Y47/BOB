@@ -348,7 +348,7 @@ function handleSheetEdit(e) {
   sheet.getRange(row, COL_UPDATED_AT).setValue(updatedAt);
 
   if (!BACKEND_URL) return;
-  if (!record.trackingId || !record.customerId || !record.customerName || (!record.accountLast4 && record.fullAccountNumber.length !== 14)) {
+  if (!record.customerId || !record.customerName) {
     return;
   }
 
@@ -429,7 +429,7 @@ function pushAllRowsToBackend() {
   let synced = 0;
   for (let i = 0; i < data.length; i++) {
     const record = rowArrayToObject(data[i], i + 2);
-    if (!record.trackingId || !record.customerId || !record.customerName || (!record.accountLast4 && record.fullAccountNumber.length !== 14)) {
+    if (!record.customerId || !record.customerName) {
       continue;
     }
     const response = UrlFetchApp.fetch(BACKEND_URL.replace(/\/$/, '') + '/api/atm/sheet-sync', {
