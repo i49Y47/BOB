@@ -64,7 +64,10 @@ app.get('/api/records/search', async (req, res) => {
     
     let query = {};
     if (moduleType) {
-      query.moduleType = moduleType;
+      query.moduleType =
+        moduleType === 'SB Module'
+          ? { $in: ['SB Module', 'SB Account Openings'] }
+          : moduleType;
     }
 
     if (!accountNumber) {

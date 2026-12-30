@@ -21,7 +21,7 @@ export default function SearchRecord() {
     : DEFAULT_MODULE_TYPE;
 
   const [accountNumber, setAccountNumber] = useState(
-    initialModule === 'BC Module' ? '071881000' : initialModule === 'Personal Loan' ? '0718060000' : ''
+    initialModule === 'BC Module' ? '071881000' : ''
   );
   const [moduleType, setModuleType] = useState(initialModule);
   const [atmQuery, setAtmQuery] = useState('');
@@ -41,8 +41,6 @@ export default function SearchRecord() {
     setStatus({ type: '', message: '' });
     if (newModule === 'BC Module') {
       setAccountNumber('071881000');
-    } else if (newModule === 'Personal Loan') {
-      setAccountNumber('0718060000');
     } else {
       setAccountNumber('');
     }
