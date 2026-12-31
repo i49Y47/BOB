@@ -4,7 +4,8 @@ const mongoose = require('mongoose');
 const {
   parseSheetRowStatus,
   serializeAtmForSheet,
-  syncAtmWithGoogleSheet
+  syncAtmWithGoogleSheet,
+  bulkUpdateAtmAdminRecords
 } = require('../utils/sheetSync');
 
 function createMockAtmModel(initialDocs = []) {
@@ -358,6 +359,106 @@ test('syncAtmWithGoogleSheet backfills mobileNumber in both directions even when
     assert.equal(postedPayloads[0].action, 'bulk_upsert');
     assert.equal(postedPayloads[0].records[0]._id, String(pushMobileId));
     assert.equal(postedPayloads[0].records[0].mobileNumber, '+919876543210');
+  } finally {
+    if (prevUrl === undefined) {
+      delete process.env.GOOGLE_SHEET_WEBHOOK_URL;
+    } else {
+      process.env.GOOGLE_SHEET_WEBHOOK_URL = prevUrl;
+    }
+  }
+});
+
+test('bulkUpdateAtmAdminRecords updates multiple records, expands shorthand, preserves comments, and syncs to sheet', async () => {
+  const prevUrl = process.env.GOOGLE_SHEET_WEBHOOK_URL;
+  process.env.GOOGLE_SHEET_WEBHOOK_URL = 'https://script.google.com/macros/s/test/exec';
+
+  try {
+    const id1 = new mongoose.Types.ObjectId();
+    const id2 = new mongoose.Types.ObjectId();
+    const MockModel = createMockAtmModel([
+      {
+        _id: id1,
+        trackingId: '40010',
+        customerId: 'BOB101',
+        customerName: 'FIRST USER',
+        mobileNumber: '',
+        fullAccountNumber: '',
+        accountLast4: '',
+        comments: 'Keep this comment',
+        status: 'in_custody'
+      },
+      {
+        _id: id2,
+        trackingId: '40011',
+        customerId: 'BOB102',
+        customerName: 'SECOND USER',
+        mobileNumber: '',
+        fullAccountNumber: '',
+        accountLast4: '',
+        status: 'collected'
+      }
+    ]);
+
+    const postedPayloads = [];
+    const mockFetch = async (_url, options = {}) => {
+      postedPayloads.push(JSON.parse(options.body));
+      return {
+        ok: true,
+        headers: { get: () => 'application/json' },
+        json: async () => ({ ok: true })
+      };
+    };
+
+    const badResult = await bulkUpdateAtmAdminRecords(
+      MockModel,
+      [{ _id: String(id1), trackingId: '40010', customerId: 'BOB101', customerName: 'FIRST USER', mobileNumber: '123' }],
+      mockFetch
+    );
+    assert.equal(badResult.valid, false);
+    assert.equal(badResult.statusCode, 400);
+
+    const result = await bulkUpdateAtmAdminRecords(
+      MockModel,
+      [
+        {
+          _id: String(id1),
+          trackingId: '40010',
+          customerId: 'bob101',
+          customerName: 'first user',
+          mobileNumber: '9876543210',
+          fullAccountNumber: '81/565'
+        },
+        {
+          _id: String(id2),
+          trackingId: '40012',
+          customerId: 'BOB102',
+          customerName: 'SECOND USER',
+          mobileNumber: '+919123456789',
+          accountLast4: '6785'
+        }
+      ],
+      mockFetch
+    );
+
+    assert.equal(result.valid, true);
+    assert.equal(result.updatedCount, 2);
+    assert.equal(result.sheetSynced, true);
+
+    const doc1 = await MockModel.findById(id1);
+    assert.equal(doc1.mobileNumber, '+919876543210');
+    assert.equal(doc1.fullAccountNumber, '07188100000565');
+    assert.equal(doc1.accountLast4, '0565');
+    assert.equal(doc1.comments, 'Keep this comment');
+
+    const doc2 = await MockModel.findById(id2);
+    assert.equal(doc2.trackingId, '40012');
+    assert.equal(doc2.mobileNumber, '+919123456789');
+    assert.equal(doc2.accountLast4, '6785');
+    assert.equal(doc2.status, 'collected');
+
+    assert.equal(postedPayloads.length, 1);
+    assert.equal(postedPayloads[0].action, 'bulk_upsert');
+    assert.equal(postedPayloads[0].records.length, 2);
   } finally {
     if (prevUrl === undefined) {
       delete process.env.GOOGLE_SHEET_WEBHOOK_URL;

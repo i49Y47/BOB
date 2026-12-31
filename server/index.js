@@ -16,6 +16,7 @@ const {
   deleteRecordFromGoogleSheet,
   upsertAtmRecordFromSheetRow,
   syncAtmWithGoogleSheet,
+  bulkUpdateAtmAdminRecords,
   serializeAtmForSheet
 } = require('./utils/sheetSync');
 
@@ -23,6 +24,17 @@ dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 5050;
+const ADMIN_PANEL_PASSWORD = process.env.ADMIN_PANEL_PASSWORD || 'Lakhim@123';
+
+function requireAdminPassword(req, res, next) {
+  const provided = String(
+    req.headers['x-admin-password'] ?? req.body?.password ?? ''
+  );
+  if (provided !== ADMIN_PANEL_PASSWORD) {
+    return res.status(401).json({ error: 'Invalid admin password' });
+  }
+  return next();
+}
 
 app.use(cors());
 app.use(express.json());
@@ -256,12 +268,41 @@ app.post('/api/atm', async (req, res) => {
   }
 });
 
-// Get all ATM records
+// Get all ATM records (without mobileNumber for privacy)
 app.get('/api/atm', async (req, res) => {
+  try {
+    const records = await AtmRecord.find().select('-mobileNumber').sort({ createdAt: -1 });
+    records.sort(compareAtmByTrackingId);
+    return res.json(records);
+  } catch (error) {
+    return res.status(500).json({ error: error.message });
+  }
+});
+
+// Admin Panel: fetch all ATM records (including mobile numbers) after password verification
+app.get('/api/atm/admin/records', requireAdminPassword, async (req, res) => {
   try {
     const records = await AtmRecord.find().sort({ createdAt: -1 });
     records.sort(compareAtmByTrackingId);
-    return res.json(records);
+    return res.json({ records });
+  } catch (error) {
+    return res.status(500).json({ error: error.message });
+  }
+});
+
+// Admin Panel: bulk update edited ATM records and sync to Google Sheets
+app.patch('/api/atm/admin/bulk', requireAdminPassword, async (req, res) => {
+  try {
+    const result = await bulkUpdateAtmAdminRecords(AtmRecord, req.body?.records);
+    if (!result.valid) {
+      return res.status(result.statusCode || 400).json({ error: result.error });
+    }
+    return res.json({
+      ok: true,
+      updatedCount: result.updatedCount,
+      records: result.records,
+      sheetSynced: result.sheetSynced
+    });
   } catch (error) {
     return res.status(500).json({ error: error.message });
   }

@@ -317,6 +317,88 @@ async function syncAtmWithGoogleSheet(AtmRecordModel, fetchImpl = fetch) {
   };
 }
 
+/**
+ * Validates and applies a batch of admin edits to existing ATM records,
+ * then pushes all updated rows to Google Sheets in a single bulk_upsert call.
+ */
+async function bulkUpdateAtmAdminRecords(AtmRecordModel, updates = [], fetchImpl = fetch) {
+  if (!Array.isArray(updates) || updates.length === 0) {
+    return { valid: false, statusCode: 400, error: 'Provide at least one ATM record to update.' };
+  }
+
+  const prepared = [];
+  for (let i = 0; i < updates.length; i++) {
+    const item = updates[i] || {};
+    const id = String(item._id ?? '').trim();
+    if (!id || !mongoose.Types.ObjectId.isValid(id)) {
+      return { valid: false, statusCode: 400, error: `Invalid record ID at row ${i + 1}.` };
+    }
+
+    const existing = await AtmRecordModel.findById(id);
+    if (!existing) {
+      return { valid: false, statusCode: 404, error: `ATM record ${id} was not found.` };
+    }
+
+    const validation = normalizeAndValidateAtmPayload({
+      ...item,
+      comments: item.comments !== undefined ? item.comments : existing.comments
+    });
+    if (!validation.valid) {
+      return {
+        valid: false,
+        statusCode: 400,
+        error: `${item.customerId || id}: ${validation.error}`
+      };
+    }
+
+    if (!validation.data.trackingId) {
+      return {
+        valid: false,
+        statusCode: 400,
+        error: `${validation.data.customerId}: Tracking ID is required and must be numeric.`
+      };
+    }
+
+    prepared.push({ existing, data: validation.data });
+  }
+
+  const savedRecords = [];
+  for (const { existing, data } of prepared) {
+    existing.trackingId = data.trackingId;
+    existing.customerId = data.customerId;
+    existing.customerName = data.customerName;
+    existing.mobileNumber = data.mobileNumber;
+    existing.fullAccountNumber = data.fullAccountNumber;
+    existing.accountLast4 = data.accountLast4;
+    if (data.productCode) {
+      existing.productCode = data.productCode;
+    }
+    const saved = await existing.save();
+    savedRecords.push(saved);
+  }
+
+  let sheetSynced = false;
+  try {
+    const sheetRes = await postToGoogleSheet(
+      {
+        action: 'bulk_upsert',
+        records: savedRecords.map(serializeAtmForSheet)
+      },
+      fetchImpl
+    );
+    sheetSynced = !sheetRes?.skipped && !sheetRes?.error;
+  } catch (error) {
+    console.error('Google Sheet bulk update push error:', error.message);
+  }
+
+  return {
+    valid: true,
+    updatedCount: savedRecords.length,
+    records: savedRecords,
+    sheetSynced
+  };
+}
+
 module.exports = {
   isDeleteMarker,
   parseSheetRowStatus,
@@ -328,5 +410,6 @@ module.exports = {
   deleteRecordFromGoogleSheet,
   fetchRowsFromGoogleSheet,
   upsertAtmRecordFromSheetRow,
-  syncAtmWithGoogleSheet
+  syncAtmWithGoogleSheet,
+  bulkUpdateAtmAdminRecords
 };
